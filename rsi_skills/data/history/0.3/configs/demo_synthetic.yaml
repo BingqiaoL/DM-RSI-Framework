@@ -1,0 +1,24 @@
+# Demo run on the synthetic table (python -m dgen.synthetic make / score). Paths are relative to this file.
+run_name: demo_synthetic
+out_dir: ../runs/demo_synthetic
+schema: schemas/demo_tabular.yaml
+data:
+  train: ../runs/demo_data/train.csv
+  pool: ../runs/demo_data/pool.csv
+  leak_check_rows: [../runs/demo_data/val.csv, ../runs/demo_data/test.csv]   # features only, labels never read
+  val_rows: ../runs/demo_data/val.csv        # optional: weakness regions in `compare`
+  test_rows: ../runs/demo_data/test.csv      # optional: weakness regions in `final-test`
+  scores_dir: ../runs/demo_scores
+  model: BASE
+diagnosis: {threshold: max_f1, kmax: 6, min_sil: 0.1, n_ok: 2000, seed: 0}
+quality:
+  checks: [rules, dedup, distance, discriminability, cllm]
+  filter: [rules, dedup, cllm]
+  cllm_threshold: 0.2
+spotcheck: {n: 50, pass_ok_rate: 0.9}
+compare:
+  primary: auprc
+  metrics: [auprc, auroc, f1, brier]
+  bootstrap: {reps: 300, seed: 20261121, level: 0.95}
+  accept: {min_lo: 0.0}
+seed: 0

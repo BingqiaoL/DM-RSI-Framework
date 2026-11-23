@@ -6,4 +6,4 @@ retrained model with the old one (val to choose, test once at the end). It never
 See ../SKILL.md.
 """
 
-__version__ = "0.3.0"   # Skill 0.3
+__version__ = "0.4.0"   # Skill 0.3

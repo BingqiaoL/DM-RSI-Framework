@@ -64,16 +64,20 @@ def test_repair_fixes_garbage_and_keeps_real_rows(demo):
 # ---------------- recipes ----------------
 def test_recipe_unknown_keys_rejected():
     with pytest.raises(RecipeError):
-        normalize({"methd": "noise"})
+        normalize({"methd": "hard"})
     with pytest.raises(RecipeError):
-        normalize({"method": "noise", "params": {"sigmaa": 1}})
+        normalize({"method": "smote", "params": {"kk": 1}})
+    with pytest.raises(RecipeError):
+        normalize({"method": "interp"})                                 # only the Stage 1 methods
+    with pytest.raises(RecipeError):
+        normalize({"method": "external"})                               # needs params.external
     with pytest.raises(RecipeError):
         normalize({"method": "smote", "target": {"types": ["FN0"]}})   # smote is not targeted
 
 
 def test_recipe_hash_ignores_name_and_note():
-    a = {"name": "a", "note": "x", "method": "noise", "n": 10}
-    b = {"name": "b", "note": "y", "method": "noise", "n": 10}
+    a = {"name": "a", "note": "x", "method": "hard", "n": 10}
+    b = {"name": "b", "note": "y", "method": "hard", "n": 10}
     assert spec_hash(a) == spec_hash(b) != spec_hash({**a, "n": 11})
 
 
@@ -83,7 +87,7 @@ def test_allocation():
 
 
 # ---------------- generation ----------------
-@pytest.mark.parametrize("method", ["hard", "noise", "interp", "smote", "borderline"])
+@pytest.mark.parametrize("method", ["hard", "smote", "borderline"])
 def test_every_method_valid_rows_real_seeds_label_kept(demo, method):
     s, fails = demo["spec"], demo["fails"]
     rows, prov, _ = generate.generate(s, method, 60, fails, demo["train"], demo["W"])
@@ -97,12 +101,27 @@ def test_every_method_valid_rows_real_seeds_label_kept(demo, method):
 
 
 def test_types_target_and_external(demo):
-    s = demo["spec"]
-    _, prov, _ = generate.generate(s, "noise", 30, demo["fails"], demo["train"], demo["W"], types=["FN0"])
+    s, fails, W = demo["spec"], demo["fails"], demo["W"]
+    _, prov, _ = generate.generate(s, "hard", 30, fails, demo["train"], W, types=["FN0"])
     assert {p["type"] for p in prov} == {"FN0"}
-    ext = [dict(r, _seed_id=s.id(r)) for r in demo["fails"][:5]]
-    rows, prov, _ = generate.generate(s, "external", 0, external=ext)
-    assert len(rows) == 5 and prov[0]["seed_id"] == s.id(demo["fails"][0])
+    ext = [dict(r, _seed_id=s.id(r)) for r in fails[:5]]
+    rows, prov, _ = generate.generate(s, "external", 0, fails, external=ext, W=W)
+    assert len(rows) == 5 and prov[0]["seed_id"] == s.id(fails[0])
+    type_of = {i: t["key"] for t in W["types"] for i in t["member_ids"]}
+    assert prov[0]["type"] == type_of.get(s.id(fails[0]))              # type looked up from the seed
+
+
+def test_external_provenance_file_and_skip(demo):
+    """Stage 1 LLM output: rows without _seed_id, seed ids in a separate provenance.jsonl (as run_gen_llm.py writes)."""
+    s, fails, W = demo["spec"], demo["fails"], demo["W"]
+    ext = [s.make_row(r, s.feats(r), s.y(r), f"syn_M2_{i:05d}") for i, r in enumerate(fails[:40])]
+    eprov = [{"id": s.id(x), "seed_id": s.id(r), "judge": 8} for x, r in zip(ext, fails[:40])]
+    type_of = {i: t["key"] for t in W["types"] for i in t["member_ids"]}
+    rows, prov, st = generate.generate(s, "external", 0, fails, external=ext, provenance=eprov, W=W)
+    assert [p["seed_id"] for p in prov] == [s.id(r) for r in fails[:40]] and prov[0]["judge"] == 8
+    t0 = type_of[s.id(fails[0])]
+    rows, prov, st = generate.generate(s, "external", 0, fails, external=ext, provenance=eprov, W=W, skip_types=(t0,))
+    assert t0 not in {p["type"] for p in prov} and st["skipped_by_type"][t0] > 0
 
 
 # ---------------- quality ----------------
@@ -175,15 +194,15 @@ def test_cli_end_to_end(tmp_path, demo):
     with pytest.raises(FileExistsError):
         main(["diagnose", str(cfg)])                         # diagnosed once per run
     assert (out / "diagnosis/diagnosis.md").exists()
-    (out / "recipes/a.json").write_text(json.dumps({"method": "interp", "n": 150, "target": {"kinds": ["FN"]}, "note": "t"}))
+    (out / "recipes/a.json").write_text(json.dumps({"method": "borderline", "n": 150, "note": "t"}))
     (out / "recipes/b.json").write_text(json.dumps({"method": "hard", "n": 150, "note": "t"}))
-    (out / "recipes/c.json").write_text(json.dumps({"method": "interp", "n": 150, "target": {"kinds": ["FN"]}, "name": "dup"}))
+    (out / "recipes/c.json").write_text(json.dumps({"method": "borderline", "n": 150, "name": "dup"}))
     (out / "recipes/bad.json").write_text(json.dumps({"method": "nope"}))
     assert main(["generate", str(cfg)]) == 0
     recs = [json.loads(l) for l in (out / "archive.jsonl").read_text().splitlines()]
     gen = [r for r in recs if r["source"] == "recipe"]
     assert len(gen) == 2                                     # c = same content as a, bad = invalid
-    h = next(r["hash"] for r in gen if r["spec"]["method"] == "interp")
+    h = next(r["hash"] for r in gen if r["spec"]["method"] == "borderline")
     for f in ["synthetic.jsonl", "verified.jsonl", "flags.jsonl", "spotcheck.csv", "quality_report.md"]:
         assert (out / "arms" / h / f).exists()
     assert main(["build", str(cfg), h, "--name", "m1"]) == 0
@@ -217,10 +236,10 @@ def test_skip_hard_share(tmp_path, demo):
     lim = sorted(hard.values())[0] + 1e-9
     if all(v > lim for v in hard.values()):
         pytest.skip("no FN type below the limit")
-    rec = run.generate({"method": "noise", "n": 40, "target": {"kinds": ["FN"], "skip_hard_share": lim}}, log=lambda *_: None)
+    rec = run.generate({"method": "hard", "n": 40, "target": {"kinds": ["FN"], "skip_hard_share": lim}}, log=lambda *_: None)
     assert set(rec["stats"]["skipped_types_hard_share"]) == {k for k, v in hard.items() if v > lim}
     with pytest.raises(ValueError):
-        run.generate({"method": "noise", "n": 40, "target": {"kinds": ["FN"], "skip_hard_share": -1}}, log=lambda *_: None)
+        run.generate({"method": "hard", "n": 40, "target": {"kinds": ["FN"], "skip_hard_share": -1}}, log=lambda *_: None)
 
 
 # ---------------- Elliptic++ schema on real rows ----------------
@@ -231,7 +250,7 @@ def test_elliptic_schema_on_real_rows(tmp_path):
     assert all(s.check(s.feats(r)) == [] for r in rows)
     fails = [dict(r, _diag={"p": 0.1, "kind": "FN" if r["meta"]["y"] == 1 else "FP", "thr": 0.5}) for r in rows[:200]]
     W = build(s, fails, rows[200:600])
-    for m in ["hard", "noise", "interp", "smote"]:
+    for m in ["hard", "smote", "borderline"]:
         out, _, _ = generate.generate(s, m, 50, fails, rows[600:], W)
         assert out and all(s.check(s.feats(r)) == [] for r in out), m
         r = out[0]

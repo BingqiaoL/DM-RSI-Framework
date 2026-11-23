@@ -1,0 +1,34 @@
+# Data Generation RSI run for Elephant-1 on Elliptic++ (address level, addr_json_noul). Copy and edit the /CHANGE/ME
+# paths (absolute paths on the server; paths are otherwise relative to this file; ~ is expanded).
+run_name: elliptic_elephant_addr_s0
+out_dir: ../runs/elliptic_elephant_addr_s0     # diagnosis, recipes, arms, archive, report
+schema: schemas/elliptic_addr.yaml
+data:
+  train: /CHANGE/ME/addr_json_noul/train_sub40k.jsonl     # the rows the model was trained on
+  pool: /CHANGE/ME/dg_stage1/pool/pool.jsonl                # labelled training-period rows the model did NOT see
+  leak_check_rows: [/CHANGE/ME/addr_json_noul/val.jsonl, /CHANGE/ME/addr_json_noul/test.jsonl]   # features only
+  # val_rows: /CHANGE/ME/addr_json_noul/val.jsonl          # optional: weakness regions in `compare`
+  # test_rows: /CHANGE/ME/addr_json_noul/test.jsonl        # optional: weakness regions in `final-test`
+  scores_dir: /CHANGE/ME/results/elephant                   # <name>_{pool,val,test}.parquet (onejev_score.py)
+  model: EL_full_lr5e6_sub40k_s0                            # the model being repaired (C0)
+  # pool_scores: /CHANGE/ME/dg_stage1/C0json_pool.parquet  # when the pool scores are not <model>_pool.parquet
+  pool_split: pool
+  val_split: val
+  test_split: test                                          # locked: only `dgen final-test --allow-test` reads it
+diagnosis:
+  threshold: max_f1              # F1-optimal threshold of the model on val (team protocol), or a number
+  kmax: 6                        # weakness types per kind: KMeans, k <= kmax chosen by silhouette
+  min_sil: 0.1
+  n_ok: 2000                     # correctly predicted reference rows per label
+  seed: 0
+quality:
+  checks: [rules, dedup, distance, discriminability, cllm]  # computed for every recipe
+  filter: [rules, dedup, cllm]   # default filter (a recipe may set its own `filter:`); cllm is the only label filter
+  cllm_threshold: 0.2            #   validated on Elephant in Stage 1 (M2 -> M2cllm +0.093 AUPRC)
+spotcheck: {n: 50, pass_ok_rate: 0.9}
+compare:
+  primary: auprc                 # what decides "passes" in compare / final-test
+  metrics: [auprc, auroc, f1, brier]
+  bootstrap: {reps: 1000, seed: 20261121, level: 0.95}      # paired, stratified by step
+  accept: {min_lo: 0.0}          # a recipe passes when the CI lower bound of its primary gain > min_lo
+seed: 0

@@ -1,0 +1,5 @@
+name: smote_baseline
+note: Example. Untargeted SMOTE on the positives - the common baseline a targeted recipe should beat.
+method: smote
+n: 1000
+params: {label: 1}

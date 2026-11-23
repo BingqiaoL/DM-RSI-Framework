@@ -4,7 +4,7 @@
 
 | 部分 | 来源 | 用途 |
 |---|---|---|
-| train | 模型训练用的行（Elliptic：`train_sub40k`，steps 1–29） | 拼训练文件；interp / smote 的近邻；CLLM 参考模型 |
+| train | 模型训练用的行（Elliptic：`train_sub40k`，steps 1–29） | 拼训练文件；smote / borderline 的近邻；CLLM 参考模型 |
 | pool（诊断池） | 训练期内、带标签、模型没训练过的行（Elliptic：steps 1–29 中不在 `train_sub40k` 里的 129,438 行） | 找失败、弱点归类、种子；CLLM 参考模型 |
 | val | 训练期之后（Elliptic：steps 30–34） | 诊断用的阈值；`compare`（选配方） |
 | test | 再之后（Elliptic：steps 35–49） | 只在 `final-test` 用一次 |

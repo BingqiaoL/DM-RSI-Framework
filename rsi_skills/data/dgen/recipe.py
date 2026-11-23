@@ -11,15 +11,15 @@ import hashlib
 import json
 from pathlib import Path
 
-METHODS = ("hard", "noise", "interp", "smote", "borderline", "external")
+METHODS = ("hard", "smote", "borderline", "external")   # the methods run in Stage 1 (C2, C1, M1, M2/M3)
 CHECKS = ("rules", "dedup", "distance", "discriminability", "cllm", "cleanlab")
 
 DEFAULT = {
     "name": "recipe",
-    "method": "interp",
+    "method": "hard",
     "n": 1000,
     "target": {"kinds": ["FN", "FP"], "types": [], "alloc": "size", "skip_hard_share": None},
-    "params": {"sigma": 0.1, "frac": 0.3, "lam_max": 0.5, "k": 5, "label": 1, "external": None},
+    "params": {"k": 5, "label": 1, "external": None, "provenance": None},
     "filter": None,        # None = the run config's quality.filter
     "seed": 0,
 }
@@ -65,7 +65,8 @@ def normalize(spec: dict) -> dict:
 
 def spec_hash(spec: dict) -> str:
     core = {k: v for k, v in normalize(spec).items() if k not in ("name", "note", "parent")}
-    ext = core["params"].get("external")
-    if ext and Path(ext).exists():      # the content of an external file is part of the recipe
-        core["params"] = {**core["params"], "external_md5": hashlib.md5(Path(ext).read_bytes()).hexdigest()}
+    for key in ("external", "provenance"):   # the content of external files is part of the recipe
+        f = core["params"].get(key)
+        if f and Path(f).exists():
+            core["params"] = {**core["params"], f"{key}_md5": hashlib.md5(Path(f).read_bytes()).hexdigest()}
     return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()[:12]

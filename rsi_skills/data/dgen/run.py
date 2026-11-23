@@ -219,6 +219,11 @@ class Run:
         t, prm = spec["target"], spec["params"]
         types = list(t["types"]) or None
         skipped = []
+        skip_ext = ()
+        if t["skip_hard_share"] is not None and learn and spec["method"] == "external":
+            hs = learn.get("by_type", {})
+            skip_ext = tuple(k for k, d in hs.items() if d.get("hard") is not None and d["hard"] > t["skip_hard_share"])
+            skipped = sorted(skip_ext)
         if t["skip_hard_share"] is not None and learn and spec["method"] in gen.TARGETED:
             hs = learn.get("by_type", {})
             allowed = [x["key"] for x in W["types"] if x["kind"] in t["kinds"] and (types is None or x["key"] in types)]
@@ -228,9 +233,10 @@ class Run:
                 raise ValueError(f"every targeted type has a CLLM hard share above {t['skip_hard_share']}: {skipped}")
             types = keep
         ext = read_rows(self._p(prm["external"]), "jsonl") if spec["method"] == "external" else None
+        eprov = read_rows(self._p(prm["provenance"]), "jsonl") if spec["method"] == "external" and prm["provenance"] else None
         rows, prov, stats = gen.generate(ds, spec["method"], int(spec["n"]), fails, self.rows("train"), W, t["kinds"], types,
-                                         t["alloc"], prm["label"], prm["sigma"], prm["frac"], prm["lam_max"], prm["k"],
-                                         external=ext, seed=int(spec["seed"]), prefix=f"syn{h[:6]}")
+                                         t["alloc"], prm["label"], prm["k"], external=ext, provenance=eprov,
+                                         skip_types=skip_ext, seed=int(spec["seed"]), prefix=f"syn{h[:6]}")
         stats["skipped_types_hard_share"] = skipped
         filt = spec["filter"] if spec["filter"] is not None else self.qcfg["filter"]
         checks = list(dict.fromkeys(list(self.qcfg["checks"]) + list(filt)))

@@ -1,0 +1,4 @@
+name: hard_all
+note: Example. Reference point - the real failures themselves (hard-example mining), through the same filter.
+method: hard
+n: 1000

@@ -2,16 +2,24 @@
 
 ## 生成方法（`method:`）
 
-| 方法 | 原理 | 针对失败 | 出处 / 常见叫法 | 什么时候用 |
-|---|---|---|---|---|
-| `hard` | 困难样本挖掘：把诊断池里的真实失败行直接加进训练 | 是 | hard example mining | 最基础的参照；Stage 1 的 C2 |
-| `noise` | 扰动：失败行 + 高斯噪声（标准化空间，只改一部分特征），再修复约束 | 是 | 数据增强 / 局部扰动 | 某类失败的种子少，想在它附近多补一些 |
-| `interp` | 定向插值：失败行向它的同标签近邻走一段 | 是 | SMOTE 的定向版 | 失败处在已有样本之间的"空洞"里 |
-| `smote` | SMOTE：目标类训练行和近邻之间插值 | 否 | Chawla et al., JAIR 2002 | 不针对失败的常用对照；Stage 1 的 C1 |
-| `borderline` | Borderline-SMOTE-1：只从近邻多数是另一类的边界行插值 | 部分 | Han et al., ICIC 2005 | 失败集中在决策边界附近；Stage 1 的 M1 |
-| `external` | 接入外部生成器的输出，只做修复、检查和来源记录 | 由外部决定 | LLM2LLM（Findings of ACL 2024）、PaDA-Agent（NeurIPS 2025 workshop）一类 | 需要语义化生成时；Stage 1 的 M2 / M3 用的是 `history/0.1/gen_llm.py` |
+只收 Stage 1 在 Elephant 上实际跑过的方法。结果见 `VERSIONS.md`（test AUPRC，相对 C0 0.452，都没过 CLLM）。
 
-共同规则：种子只用真实行；标签跟随种子；生成器（LLM）和评审要来自不同厂商；每组新增条数相同。
+| 方法 | Stage 1 | 原理 | 针对失败 | 出处 | Stage 1 结果 |
+|---|---|---|---|---|---|
+| `hard` | C2 | 困难样本挖掘：把诊断池里的真实失败行直接加进训练 | 是 | hard example mining | −0.104（显著变差；真实 FN 有 21% 是 CLLM hard） |
+| `smote` | C1 | SMOTE：目标类训练行和它的近邻之间插值 | 否 | Chawla et al., JAIR 2002 | +0.021（AUROC +0.047 显著）；最好的非 LLM 方法 |
+| `borderline` | M1 | Borderline-SMOTE-1：只从近邻多数是另一类的边界行插值 | 部分 | Han et al., ICIC 2005 | −0.035 |
+| `external` | M2 / M3 | 接入 LLM 生成的行（M2 逐条仿写、M3 按簇的错误模式生成），这里只做修复、检查和来源记录 | 是 | LLM2LLM（Findings of ACL 2024）、PaDA-Agent（NeurIPS 2025 workshop） | M2 −0.088；**M2 + CLLM +0.005，相对 M2 +0.093**；M3 −0.043 |
+
+**`external` 的完整说明**（提示词、评审校准、怎么跑、怎么接进来、费用、教训）见 [`external_llm.md`](external_llm.md)。
+
+共同规则：
+- 种子只用真实行；标签跟随种子。
+- 生成器（LLM）和评审要来自不同厂商。
+- 每组新增条数相同。
+- 一律过 CLLM：Stage 1 里不筛的组大多变差或持平。
+
+其他方法（扰动、定向插值、CTGAN 等）没有在 Stage 1 跑过，不收进来，放 future work。
 
 ## 质量检查（运行配置 `quality.checks` 和配方的 `filter`）
 

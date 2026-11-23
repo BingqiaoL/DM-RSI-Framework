@@ -64,14 +64,14 @@ def findings(summ: dict, W: dict, learn: dict | None) -> list[dict]:
                          "(learnability) before generating; report the ids to the training owner"})
     if err and summ["errors_near_threshold"] > 0.5 * err:
         F.append({"issue": "errors_near_threshold", "evidence": f"{summ['errors_near_threshold'] / err:.0%} of errors within 0.05 of the threshold",
-                  "try": "small moves around the boundary: `interp` (lam_max 0.3) or `borderline`; also a Decision Policy "
+                  "try": "rows near the decision boundary: `borderline`; also a Decision Policy "
                          "question (abstain band / second stage), hand it over"})
     if summ["FN"] > 3 * max(summ["FP"], 1):
         F.append({"issue": "misses_dominate", "evidence": f"FN {summ['FN']} vs FP {summ['FP']}",
                   "try": "target.kinds: [FN] (adding positives); watch the false-positive rate in the A/B"})
     elif summ["FP"] > 3 * max(summ["FN"], 1):
         F.append({"issue": "false_alarms_dominate", "evidence": f"FP {summ['FP']} vs FN {summ['FN']}",
-                  "try": "target.kinds: [FP] (adding negatives that look positive)"})
+                  "try": "target.kinds: [FP] (adding negatives that look positive): `hard`, or external (LLM) FP rows"})
     if summ.get("by_group"):
         tot = max(1, err)
         top = max(summ["by_group"], key=lambda g: g["FN"] + g["FP"])
@@ -90,12 +90,13 @@ def findings(summ: dict, W: dict, learn: dict | None) -> list[dict]:
     for t in W["types"]:
         if t["size"] < 30:
             F.append({"issue": "small_type", "evidence": f"{t['key']} has {t['size']} failures",
-                      "try": "few seeds: synthetic rows will be near copies; `noise` with small sigma or leave it to `hard`"})
+                      "try": "few seeds: generated rows will be near copies; leave it to `hard`, or a small external (LLM) batch"})
         if t["signature"] and abs(t["signature"][0]["diff_sd"]) > 1.5 and t["key"] not in hard_types:
             s = t["signature"][0]
             F.append({"issue": "distinct_pattern", "evidence": f"{t['key']}: {s['feature']} median {s['median_type']:.4g} "
                                                                 f"vs {s['median_correct']:.4g} in correct rows ({s['diff_sd']:+.1f} sd)",
-                      "try": f"a pattern the training data lacks: targeted `interp` / `noise` on target.types: [{t['key']}]"})
+                      "try": f"a pattern the training data lacks: external (LLM, M3 pattern-guided) rows of type {t['key']}, "
+                          "or `hard` with target.types: [" + t["key"] + "]"})
     return F
 
 

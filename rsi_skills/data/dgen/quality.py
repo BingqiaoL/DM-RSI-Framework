@@ -3,7 +3,7 @@
 Checks (per generated row unless noted). `checks` chooses which run, `filter` which of them REMOVE rows:
   rules             violates a constraint of the config (spec.check)                           -> removable
   dedup             duplicate of another generated row, of a val / test row (leak), or - for synthetic methods -
-                    an unchanged copy of a real row (e.g. noise that rounded back)              -> removable
+                    an unchanged copy of a real row (e.g. an LLM variant equal to its seed)            -> removable
                     ("hard" rows are real by design: being equal to a real row is only counted)
   distance          distance to the nearest real row of the same label, in units of the typical real-to-real
                     nearest-neighbour distance; > p99 of real is flagged "far" (implausible)  -> removable

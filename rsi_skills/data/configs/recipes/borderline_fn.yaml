@@ -1,0 +1,7 @@
+name: borderline_fn
+note: >-
+  Example (Stage 1 M1). Finding errors_near_threshold or misses_dominate: Borderline-SMOTE on the positives, i.e. new
+  positives only around training positives whose neighbours are mostly negatives (the decision boundary).
+method: borderline
+n: 1000
+params: {label: 1, k: 5}

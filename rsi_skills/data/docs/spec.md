@@ -18,7 +18,7 @@
 | 要求 | 命令 / 文件 |
 |---|---|
 | 提取失败 case、弱点归类 | `dgen diagnose` → `diagnosis/failures.jsonl`、`weakness.json`、`diagnosis.md` |
-| 困难样本挖掘 + 扰动生成 | 配方 `method: hard`、`method: noise`（另有 interp / smote / borderline / external） |
+| 困难样本挖掘 + 扰动生成 | 配方 `method: hard`（困难样本）、`method: external`（LLM 以真实失败为种子改写，即扰动；见 `reference/external_llm.md`），另有 smote / borderline 作对照 |
 | 质量过滤 + 人工抽检 | `dgen generate` → `flags.jsonl`、`verified.jsonl`、`spotcheck.csv`、`quality_report.md` |
 | 加入训练、A/B 对比 | `dgen build` → 你的训练流程 → `dgen compare`（val）、`dgen final-test`（test） |
 | RSI Learning Record | `dgen record` |

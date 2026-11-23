@@ -1,6 +1,6 @@
 [project]
 name = "dm-rsi-data-generation"
-version = "0.3.0"
+version = "0.4.0"
 description = "Data Generation RSI: diagnose a decision model's failures and generate, check and compare training data aimed at them"
 requires-python = ">=3.9"
 dependencies = [

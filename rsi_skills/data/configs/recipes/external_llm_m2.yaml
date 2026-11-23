@@ -1,0 +1,11 @@
+name: llm_m2_imitate
+note: >-
+  Example (Stage 1 M2, LLM2LLM-style imitation). Rows written by the LLM generator from the real failures of this run
+  (reference/external_llm.md). FN types whose real failures are mostly CLLM hard are dropped (skip_hard_share), and
+  CLLM filters the rest: in Stage 1 the unfiltered M2 was -0.088 test AUPRC, filtered (M2cllm) +0.093 over M2.
+method: external
+n: 0
+target: {skip_hard_share: 0.3}
+params:
+  external: /CHANGE/ME/llm_arms/M2/synthetic.jsonl
+  provenance: /CHANGE/ME/llm_arms/M2/provenance.jsonl

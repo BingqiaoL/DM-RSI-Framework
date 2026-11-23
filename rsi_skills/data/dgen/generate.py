@@ -1,26 +1,26 @@
-"""Step 3 - generate rows aimed at the failures (pick one method per run; one run = one "arm").
+"""Step 3 - generate rows aimed at the failures (one method per recipe; one recipe = one "arm").
 
-Methods (all keep the label of their seed; seeds are always REAL rows, never generated ones):
-  hard        Hard-example mining: add the real failure rows themselves (no synthesis). Without replacement; if
+Only the methods run in Stage 1 (Elliptic++ x Elephant-1); all keep the label of their seed, and seeds are always
+REAL rows, never generated ones:
+  hard        C2. Hard-example mining: add the real failure rows themselves (no synthesis). Without replacement; if
               fewer than n exist, all are used (stats say so). The reference point for every synthetic method.
-  noise       Perturbation: seed failure + Gaussian noise (sd = params.sigma, in standardised units) on a random
-              params.frac of the features, then repaired to satisfy the constraints.
-  interp      Targeted interpolation: seed failure -> one of its k nearest SAME-LABEL rows (failures + training
-              rows), new = seed + lam * (neighbour - seed), lam ~ U(0, params.lam_max). Stays near the failure.
-  smote       SMOTE (Chawla et al. 2002) on the training rows of params.label (not targeted; a common baseline).
-  borderline  Borderline-SMOTE-1 (Han et al. 2005): SMOTE from "danger" rows of params.label only (m = 10 neighbours,
-              half or more but not all of the other label).
-  external    Rows produced elsewhere (e.g. an LLM generator) in params.external (a jsonl file); they are only repaired / checked
-              here and given provenance (seed_id taken from the row's "_seed_id" field if present).
-Budget across weakness types (targeted methods; see reference/recipe_space.md): target.alloc: size (proportional to type size, default) or uniform.
-Every row: spec.repair -> spec.check; rows that still violate a rule are dropped and resampled (counted).
+  smote       C1. SMOTE (Chawla et al. 2002) on the training rows of params.label (not targeted; a common baseline).
+  borderline  M1. Borderline-SMOTE-1 (Han et al. 2005): SMOTE from "danger" rows of params.label only (m = 10
+              neighbours, half or more but not all of the other label).
+  external    M2 / M3. Rows produced elsewhere, e.g. by the LLM generator (reference/external_llm.md), in
+              params.external (jsonl). Here they are only repaired, checked and given provenance: seed_id from the
+              row's "_seed_id" or from params.provenance (a jsonl with id, seed_id[, type]); the weakness type from
+              "_type", the provenance file, or the type the seed belongs to in weakness.json.
+Budget across weakness types (hard; see reference/recipe_space.md): target.alloc: size (proportional to type size,
+default) or uniform.
+Every row: spec.repair -> spec.check; rows that still violate a rule are dropped (and, for smote/borderline, resampled).
 Writes OUT/synthetic.jsonl (training-row format), OUT/provenance.jsonl (id, method, seed_id, partner_id, type, ...),
 OUT/stats.json. Refuses to overwrite.
 """
 import numpy as np
 
 
-TARGETED = {"hard", "noise", "interp"}
+TARGETED = {"hard"}
 
 
 def allocate(n, sizes, how="size"):
@@ -53,7 +53,7 @@ def _seed_pool(spec, fails, kinds, types, W):
 
 
 def generate(spec, method, n, fails=(), train=(), W=None, kinds=("FN", "FP"), types=None, alloc="size", label=1,
-             sigma=0.1, frac=0.3, lam_max=0.5, k=5, external=None, seed=0, prefix="syn"):
+             k=5, external=None, provenance=None, skip_types=(), seed=0, prefix="syn"):
     rng = np.random.default_rng(seed)
     spec.names((list(fails) or list(train) or list(external))[0])
     out, prov, drops = [], [], {}
@@ -72,14 +72,27 @@ def generate(spec, method, n, fails=(), train=(), W=None, kinds=("FN", "FP"), ty
         return True
 
     if method == "external":
-        for i, r in enumerate(external):
-            sid = r.get("_seed_id")
-            f = spec.feats(r)
-            info = {"seed_id_external": sid, "type": r.get("_type")}
-            if emit(r, f, spec.y(r), info):
-                if sid:
-                    prov[-1]["seed_id"] = sid
-        stats.update(n=len(out), dropped_by_rule=drops)
+        ext_prov = {str(p["id"]): p for p in (provenance or [])}
+        type_of = {i: t["key"] for t in (W or {}).get("types", []) for i in t["member_ids"]}
+        seed_rows = {spec.id(r): r for r in fails}
+        skipped, no_seed = {}, 0
+        for r in external:
+            ep = ext_prov.get(str(spec.id(r)), {})
+            sid = r.get("_seed_id", ep.get("seed_id"))
+            typ = r.get("_type", ep.get("type")) or type_of.get(sid)
+            if typ in skip_types:
+                skipped[typ] = skipped.get(typ, 0) + 1
+                continue
+            info = {"type": typ, "external_id": spec.id(r),
+                    **{k_: ep[k_] for k_ in ("judge", "cluster", "arm") if k_ in ep}}
+            if sid is None:
+                no_seed += 1
+            elif sid not in seed_rows:
+                info["seed_not_in_failures"] = True
+            if emit(r, spec.feats(r), spec.y(r), info) and sid is not None:
+                prov[-1]["seed_id"] = sid
+        stats.update(n=len(out), read=len(external), dropped_by_rule=drops, skipped_by_type=skipped,
+                     without_seed_id=no_seed)
         return out, prov, stats
 
     if method in TARGETED:
@@ -88,49 +101,14 @@ def generate(spec, method, n, fails=(), train=(), W=None, kinds=("FN", "FP"), ty
             raise SystemExit("no failure rows match --kinds / --types")
         quota = allocate(n, {k_: len(v) for k_, v in pools.items()}, alloc)
         stats["quota"] = quota
-        same = {}
-        if method == "interp":
-            from sklearn.neighbors import NearestNeighbors
-            for lab in (0, 1):
-                ref = [r for r in list(train) + list(fails) if spec.y(r) == lab]
-                if ref:
-                    same[lab] = (ref, NearestNeighbors(n_neighbors=min(k + 1, len(ref))).fit(spec.z(ref)))
         for key, rows in pools.items():
             want = quota[key]
-            if method == "hard":
-                take = rng.choice(len(rows), min(want, len(rows)), replace=False)
-                for i in take:
-                    r = rows[i]
-                    emit(r, spec.feats(r), spec.y(r), {"type": key, "real": True})
-                if want > len(rows):
-                    stats.setdefault("short", {})[key] = want - len(rows)
-                continue
-            Z = spec.z(rows)
-            got, tries = 0, 0
-            while got < want:
-                tries += 1
-                if tries > 50 * want + 100:
-                    stats.setdefault("short", {})[key] = want - got
-                    break
-                i = int(rng.integers(len(rows)))
-                r, y = rows[i], spec.y(rows[i])
-                z = Z[i].copy()
-                info = {"type": key}
-                if method == "noise":
-                    m = rng.random(len(z)) < frac
-                    if not m.any():
-                        m[rng.integers(len(z))] = True
-                    z[m] += rng.normal(0, sigma, m.sum())
-                    info.update(sigma=sigma, n_perturbed=int(m.sum()))
-                else:
-                    ref, nn = same[y]
-                    nb = nn.kneighbors(Z[i:i + 1], return_distance=False)[0]
-                    nb = [j for j in nb if spec.id(ref[j]) != spec.id(r)][:k]
-                    j = int(rng.choice(nb))
-                    lam = float(rng.uniform(0, lam_max))
-                    z = z + lam * (spec.z([ref[j]])[0] - z)
-                    info.update(partner_id=spec.id(ref[j]), lam=lam)
-                got += emit(r, spec.from_z(z), y, info)
+            take = rng.choice(len(rows), min(want, len(rows)), replace=False)
+            for i in take:
+                r = rows[i]
+                emit(r, spec.feats(r), spec.y(r), {"type": key, "real": True})
+            if want > len(rows):
+                stats.setdefault("short", {})[key] = want - len(rows)
         stats.update(n=len(out), dropped_by_rule=drops)
         return out, prov, stats
 

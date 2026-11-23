@@ -1,9 +1,9 @@
 ---
 name: data-generation-rsi
-description: Use when a trained decision model's failures (FN/FP on held-out labelled rows) should be repaired with training data — diagnose the failures, group them into weakness types, generate rows aimed at them (hard-example mining, perturbation, interpolation, SMOTE, or an external/LLM generator), check and filter those rows (rules, dedup/leak, distance, discriminability, CLLM label check, human spot-check), build the training file, and compare the retrained model with the old one. 失败驱动的数据生成：诊断失败、弱点归类、生成、质量过滤、人工抽检、A/B 对比、Learning Record。
+description: Use when a trained decision model's failures (FN/FP on held-out labelled rows) should be repaired with training data — diagnose the failures, group them into weakness types, generate rows aimed at them with the Stage 1 methods (real failures, SMOTE, Borderline-SMOTE, or LLM-generated rows via `external`), check and filter those rows (rules, dedup/leak, distance, discriminability, CLLM label check, human spot-check), build the training file, and compare the retrained model with the old one. 失败驱动的数据生成：诊断失败、弱点归类、生成、质量过滤、人工抽检、A/B 对比、Learning Record。
 ---
 
-# Data Generation RSI（Skill 0.3，`dgen` 0.3.0）
+# Data Generation RSI（Skill 0.4，`dgen` 0.4.0）
 
 各版本的功能、区别和实验结果见 `VERSIONS.md`，历史版本的代码在 `history/0.<N>/`。
 
@@ -20,7 +20,18 @@ description: Use when a trained decision model's failures (FN/FP on held-out lab
 
 `dgen` 负责机械的事：诊断、生成、检查、过滤、拼训练文件、bootstrap 对比、归档、写报告。agent 负责判断：读诊断、写配方（每个都带 `note:`）、解释结果。
 
-**不做：** 不训练、不打分（这些依赖你的模型和集群，见 `pipelines/borealis_elephant/`），不改模型和 checkpoint，不调用付费 API。用 LLM 生成时，先在外部生成，再用 `method: external` 接进来走同样的检查。
+**生成方法：只用 Stage 1 跑过的 4 种**（详见 `reference/methods.md`）：
+
+| `method` | Stage 1 | 做法 | test AUPRC 相对 C0（未过 CLLM） |
+|---|---|---|---|
+| `hard` | C2 | 真实失败行直接加进训练 | −0.104 |
+| `smote` | C1 | SMOTE，不针对失败，作对照 | +0.021 |
+| `borderline` | M1 | Borderline-SMOTE，只从边界行插值 | −0.035 |
+| `external` | M2 / M3 | 接入 LLM 生成的行：M2 逐条仿写真实失败，M3 按失败簇的错误模式生成 | M2 −0.088，**M2 + CLLM 相对 M2 +0.093**；M3 −0.043 |
+
+`external` 怎么生成、怎么接进来、要注意什么，见 **`reference/external_llm.md`**。
+
+**不做：** 不训练、不打分（这些依赖你的模型和集群，见 `pipelines/borealis_elephant/`），不改模型和 checkpoint，不调用付费 API。用 LLM 生成时，先在外部生成（Stage 1 的生成器在 `history/0.1/`，调用前先报条数和费用、得到用户同意），再用 `method: external` 接进来走同样的检查。
 
 ## 前提
 
@@ -39,7 +50,7 @@ description: Use when a trained decision model's failures (FN/FP on held-out lab
    - 弱点类型：FN、FP 分开做 KMeans。每类给出和"同标签但答对的行"差别最大的特征，以及真实失败里 CLLM hard 的比例。
    - findings：规则触发的提示，对应关系见 `reference/diagnosis_playbook.md`。
 3. **写下诊断。** 用 3–5 句话写当前模型的问题，每条带证据（数字、类型、典型 case）。先看"能不能学"：hard 比例高的类型和相似真实行的标签冲突，对它生成只会放大冲突（Stage 1：真实 21% → 仿写 53% → 按模式生成 76%）。
-4. **写配方。** 在 `<out>/recipes/` 里写 1–4 个 YAML（键见 `reference/recipe_space.md`，方法见 `reference/methods.md`）。每个都写 `note:`，说明针对哪条诊断、为什么可能有效。建议总带一个 `hard`（真实失败）作参照，合成方法应当不比它差。
+4. **写配方。** 在 `<out>/recipes/` 里写 1–4 个 YAML（键见 `reference/recipe_space.md`，方法见 `reference/methods.md`，LLM 生成见 `reference/external_llm.md`）。每个都写 `note:`，说明针对哪条诊断、为什么可能有效。建议总带一个 `hard`（真实失败）作参照，合成方法应当不比它差。
 5. **生成。** 跑 `python -m dgen generate <config>`。它会：
    - 对每个新配方生成、检查、过滤，输出 `verified.jsonl`、`flags.jsonl`、人工抽检表 `spotcheck.csv` 和 `quality_report.md`；
    - 内容相同的配方（hash 相同，`name` 和 `note` 不计入）只生成一次；无效的配方跳过并说明原因；
@@ -84,7 +95,8 @@ description: Use when a trained decision model's failures (FN/FP on held-out lab
 | `pool ids are also training ids` | pool 必须是模型没训练过的行。重建 pool（Elliptic：训练期里不在 `train_sub40k` 中的行） |
 | `every targeted type has a CLLM hard share above ...` | 你要针对的类型全都和真实标签冲突。换类型，或者只用 `hard`；不要放宽 `skip_hard_share` 去迁就 |
 | 保留条数远少于 n | 先看 `quality_report.md` 里是哪项检查删的。CLLM 删得多说明标签冲突，换目标类型或方法 |
-| 可区分性 AUC > 0.9 | 生成的行和真实行很容易分开（例如 noise 的 sigma 太大、外部生成器风格不像）。调小扰动，或换方法 |
+| 可区分性 AUC > 0.9 | 生成的行和真实行很容易分开（例如 LLM 生成的行太"典型"，Stage 1 M3 是 0.99）。换成 M2 式逐条仿写，或只用通过率高的类型 |
+| external 的 `without_seed_id` > 0 | 生成行没有种子 id，CLLM 的交叉拟合会泄漏。给配方加 `params.provenance`，或在行里写 `_seed_id` |
 | `split 'test' is locked` | 只有 `dgen final-test --allow-test` 能读 test，而且要先问用户 |
 | `final_test.json exists` | 这个 run 已经用过一次 test。`--again` 只能在用户同意后用 |
 | 读 parquet 报缺 pyarrow | 装 pyarrow，或者把分数存成 csv |

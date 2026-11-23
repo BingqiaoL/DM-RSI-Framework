@@ -1,0 +1,18 @@
+# Schema of the synthetic demo table (python -m dgen.synthetic make). Copy it for a flat csv dataset.
+# Keys: reference/schema.md. Check every rule on real rows with `dgen check` (all must hold on 100% of rows).
+format: csv
+id: id
+label: label
+group: step
+features:
+  columns: [n_in, n_out, n_total, amt_min, amt_mean, amt_max, age_days, fee_rate]
+transform: auto                  # log1p for features that are >= 0 in every real row
+constraints:
+  integer: [n_in, n_out, n_total, age_days]
+  nonneg: auto
+  bounds: {fee_rate: [0, 1]}
+  clip_to_observed: true
+  relations:
+    - {sum: n_total, of: [n_in, n_out]}
+    - {order: [amt_min, amt_mean, amt_max]}
+new_row: {source: synthetic}
