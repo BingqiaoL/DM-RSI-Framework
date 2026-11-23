@@ -1,0 +1,20 @@
+{
+  "_comment": "Generic flat table (csv). Copy this file for a new dataset: list the feature columns, the label, and the rules every real row obeys (check them with: python schema.py check ...).",
+  "format": "csv",
+  "id": "id",
+  "label": "label",
+  "group": "period",
+  "features": {"columns": ["n_in", "n_out", "n_total", "amt_min", "amt_mean", "amt_max", "age_days", "fee_rate"]},
+  "transform": "auto",
+  "constraints": {
+    "integer": ["n_in", "n_out", "n_total", "age_days"],
+    "nonneg": "auto",
+    "bounds": {"fee_rate": [0, 1]},
+    "clip_to_observed": true,
+    "relations": [
+      {"sum": "n_total", "of": ["n_in", "n_out"]},
+      {"order": ["amt_min", "amt_mean", "amt_max"]}
+    ]
+  },
+  "new_row": {"source": "synthetic"}
+}

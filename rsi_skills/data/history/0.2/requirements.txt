@@ -1,0 +1,6 @@
+numpy
+pandas
+scikit-learn
+xgboost        # optional: CLLM reference model (falls back to sklearn GradientBoosting)
+cleanlab       # optional: --checks cleanlab
+pyarrow        # optional: parquet prediction files (csv works without it)

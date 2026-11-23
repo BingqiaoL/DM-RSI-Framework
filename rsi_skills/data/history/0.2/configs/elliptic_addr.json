@@ -1,0 +1,13 @@
+{
+  "_comment": "Elliptic++ address level, addr_json_noul (55 features). The domain rules live in the adapter (they reuse the V0.1 featurize.repair / qc.RULES, verified on 100% of real rows).",
+  "format": "jsonl",
+  "id": "id",
+  "label": "meta.y",
+  "group": "meta.step",
+  "features": {"path": "state.features"},
+  "transform": "log1p",
+  "constraints": {"integer": "auto", "nonneg": "auto", "clip_to_observed": false},
+  "new_row": {"split": "train", "meta.state_id": "$id", "meta.post43": false, "meta.seen_in_train": false},
+  "label_fields": {"1": {"target": {"yes": 1.0, "no": 0.0}}, "0": {"target": {"yes": 0.0, "no": 1.0}}},
+  "adapter": "elliptic_addr_adapter.py"
+}

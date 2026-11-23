@@ -1,0 +1,33 @@
+#!/bin/bash
+#PBS -P __PROJECT__
+#PBS -N dg_pool___TAG__
+#PBS -l select=1:ngpus=1
+#PBS -l walltime=01:30:00
+#PBS -j oe
+#PBS -o __BASE__/elephant/logs/
+# TEMPLATE (from dg_j1_score_pool_json.pbs, Stage 1 job J1). Replace __TAG__, __MODEL_RUN__, __POOL_ROWS__, __NAME__, __OUT__.
+# Scores the diagnosis pool with the model being repaired (the selected checkpoint, here `final`).
+# Scoring only (onejev_score.py, same scorer as select_and_score.sh), 1 B200. Never overwrites.
+set -eo pipefail
+B=__BASE__
+IMG=$B/envs/images/pytorch_2.8.0-cuda12.8-cudnn9-devel.sif
+module load singularity
+ENVARGS=(--env "PBS_JOBID=$PBS_JOBID" --env NGPU=1)
+[ -n "${CUDA_VISIBLE_DEVICES:-}" ] && ENVARGS+=(--env "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES")
+
+singularity exec -e --nv -B /scratch "${ENVARGS[@]}" "$IMG" bash -s <<'EOS'
+source __BASE__/elephant/borealis/env.sh
+check_gpus
+FREE_G=$(df -BG --output=avail __SCRATCH__ | tail -1 | tr -dc 0-9); [ "$FREE_G" -ge 20 ] || { echo "FATAL: only ${FREE_G}G free on __SCRATCH__"; exit 1; }
+MODEL=$RUNS/__MODEL_RUN__/final     # e.g. EL_full_lr5e6_sub40k_s0 (use the SELECTED checkpoint)
+ROWS=__POOL_ROWS__                 # e.g. $E/data/onejev/dg_stage1/json/pool.jsonl
+NAME=__NAME__                      # score file = $OUT/${NAME}_pool.parquet (data.pool_scores in the run config)
+OUT=__OUT__                        # e.g. $RES/dg_stage1
+mkdir -p $OUT
+test -s $MODEL/model.safetensors || { echo "FATAL: $MODEL missing"; exit 1; }
+test -s $ROWS || { echo "FATAL: $ROWS missing"; exit 1; }
+must_not_exist $OUT/${NAME}_pool.parquet
+cd $E
+python scripts/onejev_score.py --onejev $ONEJEV --model $MODEL --rows $ROWS --name $NAME --split pool --out $OUT
+echo "JOB_DONE $NAME"
+EOS

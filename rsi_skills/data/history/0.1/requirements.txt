@@ -1,0 +1,15 @@
+# Data Generation Skill V0.1 -- versions of the environment the tests were run in (rsi/envs_audit, Python 3.9, macOS).
+# Core (generation without LLM, rule QC, CLLM verification, quality report):
+numpy==1.26.4
+scikit-learn==1.6.1
+xgboost==2.1.4
+# LLM generation / judge (Claude + OpenAI over HTTPS; keys in ~/.config/rsi/api_keys.env):
+requests==2.32.5
+# diagnose.py / report.py (parquet predictions also need a parquet reader such as pyarrow; csv works without one):
+pandas==2.3.3
+# Optional second-opinion label checks:
+cleanlab==2.7.1     # --methods cleanlab
+torch==2.8.0        # --methods aum,dataiq
+aum==1.0.2          # --methods aum
+# Not pip packages: rsi/third_party/H-CAT (Data-IQ class), rsi/third_party/CLLM (official code, tests only).
+# imbalanced-learn is NOT needed: gen_smote.py implements SMOTE / Borderline-SMOTE itself.

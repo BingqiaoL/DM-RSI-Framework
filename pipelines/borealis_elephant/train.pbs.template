@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -P __PROJECT__
+#PBS -N dg_tr___ARM__
+#PBS -l select=1:ngpus=2
+#PBS -l walltime=01:10:00
+#PBS -j oe
+#PBS -o __BASE__/elephant/logs/
+# TEMPLATE (from dg_train_json2_M2cllm_s0.pbs). Replace __ARM__, __RUN__, __TRAIN_DIR__, __ROWS__ before use.
+# Retrains FROM THE BASE model on <base training rows + the added rows>; recipe identical to the baseline (C0).
+# Training only (2 B200); selection + val/test scoring in select_and_score.pbs.template (1 B200).
+set -eo pipefail
+B=__BASE__
+IMG=$B/envs/images/pytorch_2.8.0-cuda12.8-cudnn9-devel.sif
+module load singularity
+ENVARGS=(--env "PBS_JOBID=$PBS_JOBID" --env NGPU=2)
+[ -n "${CUDA_VISIBLE_DEVICES:-}" ] && ENVARGS+=(--env "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES")
+
+singularity exec -e --nv -B /scratch "${ENVARGS[@]}" "$IMG" bash -s <<'EOS'
+source __BASE__/elephant/borealis/env.sh
+check_gpus
+FREE_G=$(df -BG --output=avail __SCRATCH__ | tail -1 | tr -dc 0-9); [ "$FREE_G" -ge 20 ] || { echo "FATAL: only ${FREE_G}G free on __SCRATCH__"; exit 1; }
+NAME=__RUN__            # e.g. DG_json2_M2cllm_s0 (must not exist yet)
+D=__TRAIN_DIR__          # dir holding train.jsonl from build_train.py, e.g. $E/data/onejev/dg_stage1/json_v2/train_M2cllm
+R=$E/data/onejev/addr_json_noul
+must_not_exist $RUNS/$NAME $RUNS/_meta/$NAME
+test -s $D/train.jsonl || { echo "FATAL: $D/train.jsonl missing"; exit 1; }
+N=$(wc -l < $D/train.jsonl); [ "$N" -eq __ROWS__ ] || { echo "FATAL: $N rows, expected __ROWS__"; exit 1; }
+echo "train rows: $N"
+CMD="python -m torch.distributed.run --standalone --nproc-per-node 2 -m train.sft --config train/configs/onejev_9b_full.yaml --model $EL \
+  --train $D/train.jsonl --media-root $D --name $NAME --runs-dir $RUNS --lr 5e-6 --seed 0 \
+  --attention noncausal --readout slot_lm \
+  --eval val=$R/val_sub4000.jsonl --eval-every 100 --eval-at-start --save-every 100"
+save_meta $NAME "$CMD"
+echo "$CMD"
+(cd $ONEJEV && $CMD)
+echo "JOB_DONE $NAME (training only)"
+EOS

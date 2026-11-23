@@ -1,0 +1,30 @@
+[project]
+name = "dm-rsi-data-generation"
+version = "0.3.0"
+description = "Data Generation RSI: diagnose a decision model's failures and generate, check and compare training data aimed at them"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy>=1.21",
+  "pandas>=1.4",
+  "scikit-learn>=1.0",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+xgb = ["xgboost>=1.7"]          # CLLM reference model (else sklearn GradientBoosting)
+parquet = ["pyarrow>=10"]       # parquet score files (csv works without it)
+cleanlab = ["cleanlab>=2.5"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+dgen = "dgen.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["dgen"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

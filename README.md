@@ -5,7 +5,7 @@ Decision Model RSI 团队的工作仓库：决策模型（elephant-1 等）在�
 | 方向 | 负责人 | 位置 | 状态 |
 |---|---|---|---|
 | High-level controller | Borui, Junyi | （待定） | — |
-| Data | Bingqiao | `rsi_skills/data/` | 占位 |
+| Data（失败驱动的数据生成） | Bingqiao | [`rsi_skills/data/`](rsi_skills/data/README.md) | **Skill 0.3**（`dgen` 0.3.0）；Stage 1 在 Elliptic++ × elephant-1 上做了 5 种生成方法 + CLLM 过滤（见 [`VERSIONS.md`](rsi_skills/data/VERSIONS.md)） |
 | Training（Architecture、HPs、Optimization） | CD | `rsi_skills/training/` | 占位 |
 | **Output（Model Head、Threshold、Post-Cut）** | **Yile** | [`rsi_skills/decision_policy/`](rsi_skills/decision_policy/README.md) | 推荐 **Skill 1.6**（test +0.091，依赖滚动重拟合 + 延迟标签；只用静态策略 +0.033），最新 1.7（版本 1.1–1.7 见 [`VERSIONS.md`](rsi_skills/decision_policy/VERSIONS.md)；2.x 留给和其他 RSI 工作合并后的版本），已在 Elliptic++ × elephant-1 LoRA 上做了 7 个版本的实验 |
 
@@ -19,9 +19,12 @@ rsi_skills/
   decision_policy/                 Decision Policy RSI：SKILL.md、README、VERSIONS.md（版本总览）、dpolicy/（当前 1.7）、
                                    history/（1.1–1.6 快照）、experiments/（实验配置与结果）、releases/（各版本最小集成 zip）、
                                    docs/INTEGRATION_PROMPT.md（团队集成用）
-  data/  training/                 其他方向的占位
+  data/                            Data RSI（数据生成）：SKILL.md、README、VERSIONS.md、dgen/（当前 0.3）、history/（0.0–0.2）、
+                                   configs/、reference/、experiments/、docs/INTEGRATION_PROMPT.md
+  training/                        其他方向的占位
 pipelines/
   elliptic_elephant/               服务器流程：环境 → 数据 → baseline 训练（ojh）→ LoRA 合并 → 打分 → RSI；服务器约定见其 README
+  borealis_elephant/               NUS Borealis（PBS）上的诊断池打分、重训、选 checkpoint 打分模板（Data RSI 用）
   gpu_queue.sh                     共享服务器上的 GPU 排队器（只用完全空闲的卡，每人不超过 2 张）
 .claude/skills/                    指向各 skill 的链接（Claude Code 从 repo 根目录就能发现）
 ```

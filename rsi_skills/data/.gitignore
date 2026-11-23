@@ -1,0 +1,4 @@
+runs/
+releases/*.zip
+__pycache__/
+*.egg-info/

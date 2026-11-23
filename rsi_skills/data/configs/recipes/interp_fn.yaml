@@ -1,0 +1,9 @@
+name: interp_fn
+note: >-
+  Example. Findings misses_dominate + distinct_pattern on FN types: rows between each missed positive and its
+  nearest positives, so the model sees more of the pattern it misses; types whose real failures conflict with
+  similar rows (CLLM hard > 30%) are skipped because their synthetic copies would be filtered or hurt.
+method: interp
+n: 1000
+target: {kinds: [FN], alloc: size, skip_hard_share: 0.3}
+params: {lam_max: 0.5, k: 5}

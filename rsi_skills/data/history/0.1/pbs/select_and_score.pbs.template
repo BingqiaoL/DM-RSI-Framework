@@ -1,0 +1,24 @@
+#!/bin/bash
+#PBS -P __PROJECT__
+#PBS -N dg_sel___ARM__
+#PBS -l select=1:ngpus=1
+#PBS -l walltime=01:45:00
+#PBS -j oe
+#PBS -o __BASE__/elephant/logs/
+# TEMPLATE (from dg_sel_json2_M2cllm_s0.pbs). Replace __ARM__ and __RUN__ before use. Scores every checkpoint on val_sub4000, picks by AUPRC (ties ->
+# earlier), score the chosen one on full val + test (select_and_score.sh). No training. 1 B200.
+set -eo pipefail
+B=__BASE__
+IMG=$B/envs/images/pytorch_2.8.0-cuda12.8-cudnn9-devel.sif
+module load singularity
+ENVARGS=(--env "PBS_JOBID=$PBS_JOBID" --env NGPU=1)
+[ -n "${CUDA_VISIBLE_DEVICES:-}" ] && ENVARGS+=(--env "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES")
+
+singularity exec -e --nv -B /scratch "${ENVARGS[@]}" "$IMG" bash -s <<'EOS'
+source __BASE__/elephant/borealis/env.sh
+check_gpus
+NAME=__RUN__
+test -d $RUNS/$NAME/final || { echo "FATAL: $RUNS/$NAME/final missing"; exit 1; }
+bash $E/borealis/select_and_score.sh $NAME full $E/data/onejev/addr_json_noul
+echo "JOB_DONE $NAME (selection + scoring)"
+EOS
