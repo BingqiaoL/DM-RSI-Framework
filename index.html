@@ -61,6 +61,9 @@
   .doc code{background:var(--soft);padding:0 4px;border-radius:3px}
   .step{cursor:pointer}.step:hover{box-shadow:0 2px 10px rgba(43,89,195,.18)}
   .more{font-size:13px;color:var(--accent);margin-top:6px}
+  .doc{margin-bottom:18px}
+  .toc{position:sticky;top:0;z-index:2;background:#eef0f4;padding:8px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
+  .toc a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -89,7 +92,8 @@
 </section>
 
 <!--STEP_SECTIONS_BEGIN-->
-<section class="tab" data-tab="背景"><div class="doc"><h2>1. 背景</h2>
+<section class="tab" data-tab="学习总结"><div class="toc"><a href="#sec-1" onclick="jump('sec-1');return false;">背景</a> <a href="#sec-2" onclick="jump('sec-2');return false;">第一步 · 生成</a> <a href="#sec-3" onclick="jump('sec-3');return false;">第二步 · 筛选</a> <a href="#sec-4" onclick="jump('sec-4');return false;">第三步 · 加入训练</a> <a href="#sec-5" onclick="jump('sec-5');return false;">第四步 · 多轮</a></div>
+<div class="doc" id="sec-1"><h2>1. 背景</h2>
 <h3>1.1 任务</h3>
 <ul>
 <li><strong>数据</strong>：Elliptic++ 数据集，每个比特币地址有 55 个数值特征（交易次数、活跃时长、金额、手续费等），标签是 illicit（非法，约占 5%）或 licit（合法）。</li>
@@ -191,8 +195,8 @@
 <li><strong>把模型判错的真实样本直接加回去，也是有害的。</strong></li>
 <li><strong>筛掉标签可疑的数据之后，LLM 生成的数据能恢复到不伤害模型的水平。</strong></li>
 </ul>
-<p>这份报告的目的，是看看别人是怎么做的，从而决定下一步怎么改进，以及怎么把单轮变成多轮。</p></div></section>
-<section class="tab" data-tab="第一步 生成"><div class="doc"><h2>2. 第一步：针对弱点生成数据</h2>
+<p>这份报告的目的，是看看别人是怎么做的，从而决定下一步怎么改进，以及怎么把单轮变成多轮。</p></div>
+<div class="doc" id="sec-2"><h2>2. 第一步：针对弱点生成数据</h2>
 <h3>2.1 普通数据增强和"自我改进式"生成的区别</h3>
 <ul>
 <li><strong>普通数据增强</strong>：想要更多数据，就造一批加进去。造什么、造多少，人事先定好。</li>
@@ -354,8 +358,8 @@
 <li><strong>生成器的问题，可以改进</strong>：在同一个弱点 FN1 上，SMOTE 有 89% 通过，M2 有 40%，M3 只有 14%。换个生成器结果差很多，说明生成器有改进空间。M3 生成的数据过于"典型"，没有得到反馈，而且一段文字描述丢掉了真实样本里的很多细节。</li>
 <li><strong>问题本身的难度，改不了</strong>：真实的 FN1 样本里就有 23.6% 和规律冲突。如果 55 个特征本身不足以区分这类地址，生成得再好也没用。对策是不在这里生成，或者补充新的特征（比如交易历史）。</li>
 </ul>
-<p><strong>被筛掉不等于一定没用。</strong> 被判为"可疑"的数据，有可能是少见但标签正确的非法地址，恰恰是我们需要的。所以除了"标签可疑度"，还需要"对模型有没有用"的判断（见第 3 节）。</p></div></section>
-<section class="tab" data-tab="第二步 筛选"><div class="doc"><h2>3. 第二步：筛选生成的数据</h2>
+<p><strong>被筛掉不等于一定没用。</strong> 被判为"可疑"的数据，有可能是少见但标签正确的非法地址，恰恰是我们需要的。所以除了"标签可疑度"，还需要"对模型有没有用"的判断（见第 3 节）。</p></div>
+<div class="doc" id="sec-3"><h2>3. 第二步：筛选生成的数据</h2>
 <h3>3.1 为什么筛选是关键</h3>
 <p>Feng 等（2024 年 6 月，arXiv 预印本）的结论是：想用越来越多的合成数据而不让模型崩溃，关键在于<strong>验证</strong>。判断一条数据好不好，比造出一条好数据容易；<strong>验证器即使不完美，也能防止崩溃</strong>。</p>
 <p>数学题可以对答案，代码可以跑测试，但我们生成的一条"非法地址"，<strong>标签对不对无法直接验证</strong>，只能间接判断。</p>
@@ -580,8 +584,8 @@
 <td>用注入错误来校准</td>
 </tr>
 </tbody>
-</table></div></section>
-<section class="tab" data-tab="第三步 加入训练"><div class="doc"><h2>4. 第三步：把数据加进训练</h2>
+</table></div>
+<div class="doc" id="sec-4"><h2>4. 第三步：把数据加进训练</h2>
 <h3>4.1 直接拼接的问题</h3>
 <p>第一轮用的是直接拼接：4 万条真实数据加上 2,000 条生成数据，混在一起训练。这样有三个问题。</p>
 <ol>
@@ -732,8 +736,8 @@
 <li>设回归门；</li>
 <li>所有选择只看 val，test 不参与。</li>
 </ol>
-<p>第 2、3、4 条只改数据，不改训练程序，可以先在便宜的 CPU 模型上试。</p></div></section>
-<section class="tab" data-tab="第四步 多轮"><div class="doc"><h2>5. 第四步：一轮一轮做下去</h2>
+<p>第 2、3、4 条只改数据，不改训练程序，可以先在便宜的 CPU 模型上试。</p></div>
+<div class="doc" id="sec-5"><h2>5. 第四步：一轮一轮做下去</h2>
 <h3>5.1 代表工作</h3>
 <table>
 <thead>
@@ -891,7 +895,8 @@
 </tr>
 </tbody>
 </table>
-<p>在锁住的 test 上，报告每一轮的结果曲线。</p></div></section>
+<p>在锁住的 test 上，报告每一轮的结果曲线。</p></div>
+</section>
 <!--STEP_SECTIONS_END-->
 
 <section class="tab" data-tab="第一轮结果">
@@ -942,10 +947,10 @@
 const DATA = {
   updated: "2026-11-26",
   steps: [
-    {n:"第一步 生成", q:"针对模型的弱点，怎么造数据？", a:"找弱点 → 先确认能靠补数据修好 → 定向生成。有些弱点是数据本身信息不够，补数据没用。"},
-    {n:"第二步 筛选", q:"造出来的数据，哪些能用？", a:"回答三个问题：标签对不对、难度合不合适、有没有用。标签由独立的裁判判断。"},
-    {n:"第三步 加入训练", q:"怎么和原始数据一起训练？", a:"真实数据全留、每次从基座重训、正负成对加入保持比例、退步就不采用。"},
-    {n:"第四步 多轮", q:"怎么一轮轮做下去不越做越差？", a:"2–4 轮饱和；标签无法验证时轮数要少、筛选要严，并和一次性生成对比。"}
+    {n:"第一步 · 生成", q:"针对模型的弱点，怎么造数据？", a:"找弱点 → 先确认能靠补数据修好 → 定向生成。有些弱点是数据本身信息不够，补数据没用。"},
+    {n:"第二步 · 筛选", q:"造出来的数据，哪些能用？", a:"回答三个问题：标签对不对、难度合不合适、有没有用。标签由独立的裁判判断。"},
+    {n:"第三步 · 加入训练", q:"怎么和原始数据一起训练？", a:"真实数据全留、每次从基座重训、正负成对加入保持比例、退步就不采用。"},
+    {n:"第四步 · 多轮", q:"怎么一轮轮做下去不越做越差？", a:"2–4 轮饱和；标签无法验证时轮数要少、筛选要严，并和一次性生成对比。"}
   ],
   kpis: [
     {v:"0.452", l:"基线 C0 test AUPRC"},
@@ -1048,19 +1053,20 @@ const DATA = {
     "多轮实验暂不尝试，先讨论"
   ],
   log: [
-    "2026-11-26：加入每一步的详细介绍（背景、生成、筛选、加入训练、多轮），概览里的步骤卡片可点击跳转",
+    "2026-11-26：加入'学习总结'页：背景和四步的详细介绍集中在一页，顶部有目录；概览里的步骤卡片可点击跳到对应部分",
     "2026-11-26：建立看板。内容来自《让模型自己补数据》完整报告：2025–2026 年 RSI 方向工作为主线，37 篇文献"
   ]
 };
 
 const tabs=[...document.querySelectorAll('section.tab')].map(s=>s.dataset.tab);
 const nav=document.getElementById('nav');
+function jump(id){go('学习总结');const e=document.getElementById(id);if(e)window.scrollTo(0,e.getBoundingClientRect().top+window.scrollY-60);}
 function go(t){document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.textContent===t));document.querySelectorAll('section.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));window.scrollTo(0,0);}
 tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;if(!i)b.classList.add('on');b.onclick=()=>go(t);nav.appendChild(b);});
 document.getElementById('updated').textContent='最后更新 '+DATA.updated;
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 document.getElementById('kpis').innerHTML=DATA.kpis.map(k=>`<div class="card kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('');
-document.getElementById('flow').innerHTML=DATA.steps.map((s,i)=>`<div class="card step" onclick="go('${s.n}')"><div class="n">${s.n}</div><h3>${s.q}</h3><p>${s.a}</p><div class="more">看详细介绍 →</div></div>`+(i<DATA.steps.length-1?'<span class="arrow">→</span>':'<span class="arrow">↺</span>')).join('');
+document.getElementById('flow').innerHTML=DATA.steps.map((s,i)=>`<div class="card step" onclick="jump('sec-${i+2}')"><div class="n">${s.n}</div><h3>${s.q}</h3><p>${s.a}</p><div class="more">看详细介绍 →</div></div>`+(i<DATA.steps.length-1?'<span class="arrow">→</span>':'<span class="arrow">↺</span>')).join('');
 const tbl=(id,head,rows,fmt)=>{document.getElementById(id).innerHTML='<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map((c,j)=>`<td>${fmt?fmt(c,j):esc(c)}</td>`).join('')+'</tr>').join('');};
 tbl('stage1',['组','做法','test AUPRC','相对 C0','备注'],DATA.stage1,(c,j)=>j===3&&/^−/.test(c)?`<span class="status-no">${c}</span>`:esc(c));
 tbl('cells',['保留 / 生成',...DATA.cells.cols],DATA.cells.rows,(c,j)=>{const v=parseInt(c);return j>0&&v<50?`<span class="status-no">${c}</span>`:esc(c)});
