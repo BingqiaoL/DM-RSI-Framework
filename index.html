@@ -52,6 +52,15 @@
   li{font-size:14px;margin:3px 0}
   footer{color:var(--muted);font-size:12px;text-align:center;margin:30px 0}
   .tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+  .doc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 26px 20px}
+  .doc h2{font-size:20px;border-bottom:2px solid var(--accent);padding-bottom:6px}
+  .doc h3{font-size:16px;color:var(--accent);margin:22px 0 8px}
+  .doc p,.doc li{font-size:14.5px}
+  .doc table{margin:8px 0 14px;font-size:13px}
+  .doc th,.doc td{border:1px solid var(--line)}
+  .doc code{background:var(--soft);padding:0 4px;border-radius:3px}
+  .step{cursor:pointer}.step:hover{box-shadow:0 2px 10px rgba(43,89,195,.18)}
+  .more{font-size:13px;color:var(--accent);margin-top:6px}
 </style>
 </head>
 <body>
@@ -78,6 +87,812 @@
     <div class="card"><h3>正负比例被改变了</h3><p>第一轮新加的数据把非法地址比例从 5% 变成了 7–9.5%，干扰了结论。下一次要正负成对加入，固定比例。</p></div>
   </div>
 </section>
+
+<!--STEP_SECTIONS_BEGIN-->
+<section class="tab" data-tab="背景"><div class="doc"><h2>1. 背景</h2>
+<h3>1.1 任务</h3>
+<ul>
+<li><strong>数据</strong>：Elliptic++ 数据集，每个比特币地址有 55 个数值特征（交易次数、活跃时长、金额、手续费等），标签是 illicit（非法，约占 5%）或 licit（合法）。</li>
+<li><strong>模型</strong>：Elephant-1，一个 90 亿参数的语言模型。把地址的特征写成 JSON 文本输入，让模型判断是不是非法地址。</li>
+<li><strong>训练和评估</strong>：<ul>
+<li>用 4 万条真实数据训练；</li>
+<li>另有一个"诊断池"（约 13 万条），用来找模型的错误；</li>
+<li>val（验证集）用来做各种选择；</li>
+<li>test（测试集）锁住，只在最后报告结果时用一次。</li>
+</ul>
+</li>
+<li><strong>基线模型 C0</strong>：只用 4 万条真实数据训练，test 上 AUPRC = 0.452。AUPRC 是类别很不平衡时常用的指标，越高越好。</li>
+</ul>
+<h3>1.2 几个基本概念</h3>
+<table>
+<thead>
+<tr>
+<th>名词</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FN（漏判）</td>
+<td>真实是非法地址，模型判成了合法</td>
+</tr>
+<tr>
+<td>FP（误报）</td>
+<td>真实是合法地址，模型判成了非法</td>
+</tr>
+<tr>
+<td>弱点类型</td>
+<td>把模型的错误按特征聚成几类。我们得到 5 类：FN0、FN1、FN2、FP0、FP1。例如 FN1 = "只有 1–2 笔交易、只发或只收的非法地址"</td>
+</tr>
+<tr>
+<td>生成数据 / 合成数据</td>
+<td>不是真实采集的，而是用算法或大语言模型（LLM）造出来的训练样本</td>
+</tr>
+<tr>
+<td>标签</td>
+<td>一条数据是非法还是合法。生成数据的标签由我们指定，<strong>无法验证对不对</strong></td>
+</tr>
+<tr>
+<td>从基座重训</td>
+<td>每次都从原始的、没训练过的模型开始训练，而不是在上一次训练好的模型上接着训</td>
+</tr>
+<tr>
+<td>RSI</td>
+<td>Recursive Self-Improvement，递归自我改进：系统找出自己的不足、改进自己，再用改进后的自己继续改进</td>
+</tr>
+</tbody>
+</table>
+<h3>1.3 第一轮（Stage 1）做了什么、得到了什么</h3>
+<p>我们完整跑通了一轮：找错误 → 归类 → 用 5 种方法各生成 2,000 条数据 → 筛选 → 加进训练 → 重训 → 对比。</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>做法</th>
+<th>test AUPRC 相对 C0 的变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1 SMOTE</td>
+<td>在两个真实非法地址之间插值，造出新的非法地址</td>
+<td>+0.021（不显著）</td>
+</tr>
+<tr>
+<td>M1 Borderline-SMOTE</td>
+<td>只在"靠近合法地址"的非法地址之间插值</td>
+<td>−0.035（不显著）</td>
+</tr>
+<tr>
+<td>C2 真实失败</td>
+<td>不生成，直接把模型判错的真实样本加进训练</td>
+<td><strong>−0.104（显著变差）</strong></td>
+</tr>
+<tr>
+<td>M2 LLM 仿写</td>
+<td>给 LLM 看一条判错的样本，让它写 5 条类似的</td>
+<td><strong>−0.088（显著变差）</strong></td>
+</tr>
+<tr>
+<td>M2 + CLLM 筛选</td>
+<td>同上，但删掉标签可疑的 576 条</td>
+<td>+0.005；<strong>比 M2 好 0.093（显著）</strong></td>
+</tr>
+<tr>
+<td>M3 LLM 按模式写</td>
+<td>先让 LLM 总结一类错误的共同模式，再按模式写</td>
+<td>−0.043</td>
+</tr>
+</tbody>
+</table>
+<p>从第一轮得到三个认识：</p>
+<ul>
+<li><strong>不经筛选的 LLM 生成数据是有害的。</strong></li>
+<li><strong>把模型判错的真实样本直接加回去，也是有害的。</strong></li>
+<li><strong>筛掉标签可疑的数据之后，LLM 生成的数据能恢复到不伤害模型的水平。</strong></li>
+</ul>
+<p>这份报告的目的，是看看别人是怎么做的，从而决定下一步怎么改进，以及怎么把单轮变成多轮。</p></div></section>
+<section class="tab" data-tab="第一步 生成"><div class="doc"><h2>2. 第一步：针对弱点生成数据</h2>
+<h3>2.1 普通数据增强和"自我改进式"生成的区别</h3>
+<ul>
+<li><strong>普通数据增强</strong>：想要更多数据，就造一批加进去。造什么、造多少，人事先定好。</li>
+<li><strong>自我改进式生成</strong>：先看模型哪里不行，再针对那里造数据；训练后再看哪里还不行，决定下一轮造什么。<strong>下一轮造什么，由这一轮模型的表现决定。</strong></li>
+</ul>
+<h3>2.2 三个层次</h3>
+<p>按"有多少东西会随着反馈改变"，近两年的工作可以分成三个层次：</p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>每一轮会改变什么</th>
+<th>代表工作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. 定向生成</td>
+<td>只更新被训练的模型（学习者）；生成器不变，每轮只是给它看新的错误</td>
+<td>LLM2LLM、KITE、Pioneer Agent、SwS</td>
+</tr>
+<tr>
+<td>B. 生成器也进化</td>
+<td>学习者和生成器都更新</td>
+<td>R-Zero、SynCo</td>
+</tr>
+<tr>
+<td>B′. 只改生成器的指令</td>
+<td>生成器本身不变，改的是给它的提示，或允许它变化的范围</td>
+<td>EvoSyn</td>
+</tr>
+<tr>
+<td>C. 造数据的策略也自动化</td>
+<td>连"用什么方法、按什么比例造"也由系统根据效果自动调整</td>
+<td>Gödel Forest、DataEnvGym</td>
+</tr>
+</tbody>
+</table>
+<p>我们的第一轮属于 A 类里最简单的形式：生成器固定，只做一轮。我们的生成器是通过 API 调用的 Claude，没法训练它，所以 B 类里我们能做的只有 B′。下一阶段计划中"自动选生成方法和比例"，属于 C 类。</p>
+<h3>2.3 A 类：定向生成的关键做法</h3>
+<p><strong>(1) 先确认弱点能不能靠补数据修好</strong></p>
+<p><strong>Pioneer Agent</strong>（2026 年 4 月，arXiv 预印本）把模型的错误分成两种：</p>
+<ul>
+<li><strong>训练能修的</strong>：模型确实没学会，补数据有用。</li>
+<li><strong>外部问题</strong>：输入本身信息不够，换谁来判断都会错。补数据没用，甚至有害。</li>
+</ul>
+<p>它的判断方法是：先专门合成一小批"探针"样本去测模型，确认错误是稳定、系统性的，而且属于能学会的那种，再去造训练数据。</p>
+<p><strong>对我们的意义</strong>：FN1（只有 1–2 笔交易的非法地址）很可能属于"外部问题"。证据有两条：</p>
+<ul>
+<li>在真实数据里，这类地址有 23.6% 的特征看起来就和合法地址一样；</li>
+<li>把真实的失败样本直接加进训练，结果是 −0.104。</li>
+</ul>
+<p>第一轮没有这一步，所以在 FN1 上花了大量生成预算，效果不好。</p>
+<p><strong>(2) 只造"中间难度"的数据</strong></p>
+<p><strong>KITE</strong>（2026 年 7 月，arXiv 预印本）认为生成数据里有两种是没用的：</p>
+<ul>
+<li><strong>太容易的</strong>：模型已经会了，学了也白学。</li>
+<li><strong>太难的</strong>：超出模型能力，或者标签本身就是错的，学了反而有害。</li>
+</ul>
+<p>它衡量难度的方法是：让当前模型对同一个问题回答 10 次，看答案有多分散。</p>
+<ul>
+<li>答案很集中，说明模型很确定。可能是真会了，也可能是很确定地答错。</li>
+<li>答案很分散，说明超出了模型的能力。</li>
+</ul>
+<p>最后只保留分散程度居中的那部分（第 20 到 80 百分位）。</p>
+<p><strong>R-Zero</strong>（2025 年 8 月，ICLR 2026）也是同一个想法：只保留模型 10 次里答对 3–7 次的题目，也就是正好落在能力边缘的题目。</p>
+<p><strong>"太难"和"外部问题"的区别</strong>：这是两个不同的概念，各自都成立。</p>
+<ul>
+<li>"外部问题"是数据本身缺信息，模型再强也解决不了。</li>
+<li>"太难"是模型现在还不够强，以后可能学会。</li>
+</ul>
+<p>我们的分类任务里可以这样对应：</p>
+<ul>
+<li>模型输出的概率接近 0 或 1，并且判对了：太容易。</li>
+<li>接近 0 或 1，但判反了：很确定地错。这种情况更像"外部问题"。</li>
+<li>接近 0.5：模型拿不准。</li>
+</ul>
+<p><strong>(3) 这套流程在分类任务上也走得通</strong></p>
+<p>大部分自我改进的工作做的是数学或代码，因为答案可以验证。<strong>Curate-Train-Refine</strong>（2026 年 1 月，arXiv 预印本）做的是文本分类：</p>
+<ol>
+<li>GPT-5 先造一批数据，训练一个小型分类器（SetFit，1.1 亿参数）；</li>
+<li>GPT-5 读分类器的混淆矩阵和错误样本，总结它系统性地错在哪里；</li>
+<li>针对这些错误合成难例和边界样本；</li>
+<li>重复以上步骤。</li>
+</ol>
+<p>它的流程和我们几乎一样。但它的任务类别平衡、没有时间漂移，而且论文正文的结论和表格里的数字有出入，结果要打折扣。</p>
+<p><strong>(4) 其他相关工作</strong></p>
+<ul>
+<li><strong>SwS</strong>（2025 年 6 月，NeurIPS 2025）：把强化学习训练中反复做错的题当作弱点，抽出其中的概念，再出新题。在数学题上，7B 模型平均提升 10%。</li>
+<li><strong>LLM2LLM</strong>（2024 年 3 月，ACL 2024 Findings）：对每道错题，让大模型仿写几道类似的题。<strong>我们的 M2 就是这个方法。</strong></li>
+<li><strong>PaDA-Agent</strong>（2025 年 10 月，NeurIPS 2025 Workshop）：先归纳一类错误的共同模式，再按模式生成。<strong>我们的 M3 就是这个方法。</strong></li>
+</ul>
+<h3>2.4 B 类和 C 类：让生成器和策略也进化</h3>
+<p><strong>SynCo</strong>（2026 年 10 月，arXiv 预印本）把生成器和学习者都当作要训练的模型。生成器的奖励是：它出的题，学习者做了之后有没有进步。</p>
+<p><strong>R-Zero</strong>（2025 年 8 月，ICLR 2026）让一个"出题模型"和一个"解题模型"互相进化：</p>
+<ol>
+<li>出题模型出 8,000 道题；</li>
+<li>解题模型每道题答 10 次，把多数票的答案当作"标准答案"；</li>
+<li>出题模型的奖励在"解题模型正好答对一半"时最高，意思是题目的难度刚好在能力边缘；</li>
+<li>两个模型都用强化学习更新，进入下一轮。</li>
+</ol>
+<p><strong>R-Zero 的教训很重要。</strong> 它的"标准答案"是多数投票得来的，本身可能是错的。用 GPT-4o 核对，这些答案的准确率逐轮下降：79% → 69% → 63%，模型性能随之崩溃。<strong>我们生成的数据标签同样无法验证</strong>，所以必须用独立的裁判来判断标签（见第 3 节），轮数也要少。</p>
+<p><strong>EvoSyn</strong>（2026 年 10 月，arXiv 预印本）<strong>不训练生成器</strong>，而是根据学习者的反馈修改给生成器的指令：哪些特征可以变化，预算往哪个方向投。这是我们能做的。比如筛选发现 M3 生成的 FN1 数据大多不可用，就把这个反馈写回提示，或者减少 FN1 的预算。</p>
+<p><strong>Gödel Forest</strong>（2026 年 9 月，arXiv 预印本，有代码）把"造数据的策略"组织成一棵树。每试一种策略就重训一次看效果：效果好就沿着这个方向细化，效果差就剪掉。几个 agent 并行探索，共享经验。它还提出了专门评测数据层面自我改进的基准 RSIBench-Data。</p>
+<p><strong>DataEnvGym</strong>（2024 年 10 月，ICLR 2025）用一个"老师 agent"观察学生在哪些技能上弱，规划下一轮给哪项技能造多少数据。它的"技能"是让 LLM 给题目标注后归纳出来的。我们没有题目文本，用的是错误聚类得到的 5 个弱点类型。</p>
+<h3>2.5 生成工具</h3>
+<p>上面讲的是"造什么"，下面这些是"用什么工具造"，可以放进任何一个层次里使用：</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>时间 / 发表</th>
+<th>怎么造</th>
+<th>对我们</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SMOTE / Borderline-SMOTE</td>
+<td>2002 / 2005</td>
+<td>在真实样本之间插值</td>
+<td>已用（C1、M1）。安全，但带来的新信息少</td>
+</tr>
+<tr>
+<td><strong>EPIC</strong></td>
+<td>2024 年 4 月，NeurIPS 2024</td>
+<td>专门为少数类设计的 LLM 表格生成：示例里各类数量平衡，不需要训练，有代码</td>
+<td><strong>决定用它替代 M3</strong></td>
+</tr>
+<tr>
+<td>TabEBM</td>
+<td>NeurIPS 2024</td>
+<td>每个类别一个能量模型，不需要训练</td>
+<td>可考虑</td>
+</tr>
+<tr>
+<td>GReaT</td>
+<td>ICLR 2023</td>
+<td>把一行表格写成句子，让语言模型续写</td>
+<td>数值精度差</td>
+</tr>
+<tr>
+<td>TabSyn / TabDiff / TabDDPM</td>
+<td>ICLR 2024 / 2025 等</td>
+<td>扩散模型</td>
+<td>我们的非法样本只有约 2,000 条，有记住训练样本的风险</td>
+</tr>
+</tbody>
+</table>
+<h3>2.6 对我们第一轮结果的解释</h3>
+<p><strong>为什么 SMOTE 生成的数据有 89% 通过了筛选，M3 只有 54%？</strong>
+筛选（CLLM）检查的是"这条数据的标签，和真实数据里的规律冲不冲突"。</p>
+<ul>
+<li>SMOTE 在两个真实非法地址之间插值，结果还落在真实非法地址的区域里，标签自然对得上。</li>
+<li>M3 按"长得像合法地址的非法地址"这种模式描述去写，写出了大量特征像合法、标签却是非法的数据。在 FN1 上只剩 14%，在 FN2 上只剩 7%。而且这些数据和真实数据几乎一眼就能分开：区分它们的分类器 AUC 达到 0.99。</li>
+</ul>
+<p><strong>是不是 M3 写得不够好？</strong> 一半是。</p>
+<ul>
+<li><strong>生成器的问题，可以改进</strong>：在同一个弱点 FN1 上，SMOTE 有 89% 通过，M2 有 40%，M3 只有 14%。换个生成器结果差很多，说明生成器有改进空间。M3 生成的数据过于"典型"，没有得到反馈，而且一段文字描述丢掉了真实样本里的很多细节。</li>
+<li><strong>问题本身的难度，改不了</strong>：真实的 FN1 样本里就有 23.6% 和规律冲突。如果 55 个特征本身不足以区分这类地址，生成得再好也没用。对策是不在这里生成，或者补充新的特征（比如交易历史）。</li>
+</ul>
+<p><strong>被筛掉不等于一定没用。</strong> 被判为"可疑"的数据，有可能是少见但标签正确的非法地址，恰恰是我们需要的。所以除了"标签可疑度"，还需要"对模型有没有用"的判断（见第 3 节）。</p></div></section>
+<section class="tab" data-tab="第二步 筛选"><div class="doc"><h2>3. 第二步：筛选生成的数据</h2>
+<h3>3.1 为什么筛选是关键</h3>
+<p>Feng 等（2024 年 6 月，arXiv 预印本）的结论是：想用越来越多的合成数据而不让模型崩溃，关键在于<strong>验证</strong>。判断一条数据好不好，比造出一条好数据容易；<strong>验证器即使不完美，也能防止崩溃</strong>。</p>
+<p>数学题可以对答案，代码可以跑测试，但我们生成的一条"非法地址"，<strong>标签对不对无法直接验证</strong>，只能间接判断。</p>
+<h3>3.2 筛选器要回答的三个问题</h3>
+<p><strong>问题一：标签对不对？</strong></p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>时间 / 发表</th>
+<th>怎么判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>CLLM</strong>（我们在用）</td>
+<td>ICML 2024</td>
+<td>只用真实数据训练一个小模型（XGBoost），看它在训练过程中对生成数据"给定标签"的把握。如果它一直很有把握地认为标签应该是另一类，就判为 hard（可疑），删掉</td>
+</tr>
+<tr>
+<td>cleanlab（Confident Learning）</td>
+<td>JAIR 2021</td>
+<td>用模型在没见过的数据上的预测概率，估计哪些样本最可能标错</td>
+</tr>
+<tr>
+<td>AUM</td>
+<td>NeurIPS 2020</td>
+<td>看训练中"给定标签"的得分和"最强的其他标签"的得分差多少</td>
+</tr>
+<tr>
+<td>Data-IQ</td>
+<td>NeurIPS 2022</td>
+<td>按置信度和不确定性分成简单 / 模糊 / 困难三类（CLLM 用的就是这个分法）</td>
+</tr>
+<tr>
+<td>Self-Verified Distillation</td>
+<td>2026 年 5 月，arXiv 预印本</td>
+<td>三道检查，每道都要评审全票通过才保留</td>
+</tr>
+<tr>
+<td>R-Zero</td>
+<td>ICLR 2026</td>
+<td>学习者自己投票（反面例子，见 2.4）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>问题二：难度合不合适？</strong></p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>时间 / 发表</th>
+<th>怎么判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KITE</td>
+<td>2026 年 7 月，arXiv 预印本</td>
+<td>回答越分散越难，只留中间段</td>
+</tr>
+<tr>
+<td>R-Zero</td>
+<td>ICLR 2026</td>
+<td>只留模型 10 次里答对 3–7 次的题</td>
+</tr>
+<tr>
+<td>Dataset Cartography</td>
+<td>EMNLP 2020</td>
+<td>按训练中的置信度和波动，把数据画成"简单 / 模糊 / 困难"三区。它发现"模糊"区的数据对泛化帮助最大</td>
+</tr>
+<tr>
+<td>RHO-LOSS</td>
+<td>ICML 2022</td>
+<td>优先选"能学会、值得学、还没学会"的样本</td>
+</tr>
+</tbody>
+</table>
+<p>注意，KITE 扔掉最不确定的数据，Cartography 却发现模型拿不准的数据最有用。两者有冲突，所以中间段的边界要我们自己在 val 上试。</p>
+<p><strong>问题三：加进去对模型有没有用？</strong></p>
+<p>前两个问题只看数据本身，这个问题直接问：这条数据加进训练后，模型在 val 上会不会变好？</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>时间 / 发表</th>
+<th>怎么判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Data-OOB</strong></td>
+<td>ICML 2023</td>
+<td>用随机森林估计每条数据的价值，CPU 上很快</td>
+</tr>
+<tr>
+<td><strong>KNN-Shapley</strong></td>
+<td>VLDB 2019</td>
+<td>用最近邻快速估计每条数据对 val 的贡献</td>
+</tr>
+<tr>
+<td>DIMP-Loss</td>
+<td>ICLR 2025</td>
+<td>用少量真实数据给每条合成数据算一个权重</td>
+</tr>
+<tr>
+<td>Montessori-Instruct</td>
+<td>ICLR 2025</td>
+<td>计算每条合成数据对学生模型的影响，用来训练生成器</td>
+</tr>
+<tr>
+<td>LESS</td>
+<td>ICML 2024</td>
+<td>用梯度相似度挑最像目标任务的数据（90 亿参数的模型上计算太贵）</td>
+</tr>
+</tbody>
+</table>
+<p>我们目前完全没有这一类。它和 CLLM 互补：一条数据可能标签没问题，但对 val 毫无帮助；也可能被 CLLM 判为可疑，其实是少见但正确的非法地址。</p>
+<h3>3.3 谁来当裁判</h3>
+<p><strong>判断标签的模型，必须独立于被训练的模型。</strong> 我们的做法是：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Elephant</th>
+<th>CLLM 的裁判模型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>是什么</td>
+<td>90 亿参数，读 JSON 文本</td>
+<td>XGBoost（100 棵树），读 55 个数值特征</td>
+</tr>
+<tr>
+<td>作用</td>
+<td>被改进的对象</td>
+<td>判断生成数据的标签可不可信</td>
+</tr>
+<tr>
+<td>训练数据</td>
+<td>4 万条真实数据 + 生成数据</td>
+<td><strong>只用真实数据</strong>（4 万条训练数据 + 诊断池，共 169,438 条）</td>
+</tr>
+</tbody>
+</table>
+<p>裁判模型按 5 折交叉训练，每条生成数据由"没见过它的种子样本"的那一折模型来打分。</p>
+<p><strong>为什么不用 Elephant 当裁判？</strong></p>
+<ul>
+<li>Elephant 本来就在这些样本上判错了。让它来判断，会把针对错误造出来的数据全部删掉。</li>
+<li>多轮时就会变成 R-Zero 那样"自己判自己"，错误逐轮累积。</li>
+</ul>
+<p><strong>为什么裁判只学真实数据？</strong> 如果裁判也学过生成数据，生成数据里的错误标签就会"自己证明自己"。</p>
+<p><strong>局限</strong></p>
+<ul>
+<li>裁判和 Elephant 用的是同一批真实数据，可能继承同样的偏差。</li>
+<li>两者读的输入形式不同。"裁判认为可疑的数据，对 Elephant 也有害"，这一点没有直接测过。唯一的间接证据是：删掉这些数据后，M2 提高了 0.093。</li>
+</ul>
+<h3>3.4 只能用来诊断、不能单独当过滤器的指标</h3>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>量什么</th>
+<th>为什么不够</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LLM 评审（我们在用）</td>
+<td>数据像不像真的</td>
+<td>第一轮已经证明，它判断不了数值记录的标签</td>
+</tr>
+<tr>
+<td>可区分性 AUC（我们在用）</td>
+<td>生成数据和真实数据分不分得开</td>
+<td>只看特征分布，不看标签</td>
+</tr>
+<tr>
+<td>α-Precision / β-Recall（ICML 2022）</td>
+<td>保真度、覆盖度</td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<p>Provenance-Grounded Gating（2026 年 6 月，arXiv 预印本）用故意注入的错误来评估 LLM 评审类的过滤器。它发现，不同的过滤器拒掉的样本不一样，需要组合使用；而且对最终效果来说，<strong>生成器本身的强弱比怎么过滤更重要</strong>。筛选不能替代把生成做好。</p>
+<h3>3.5 阈值怎么定</h3>
+<p>为了公平评估，test 不能参与任何选择。定阈值有两种办法：</p>
+<ul>
+<li><strong>故意注入错误</strong>：在真实数据里故意翻转一部分标签，看过滤器能不能把它们找出来，据此定阈值。这个思路来自 AUM（NeurIPS 2020），不需要看 test。</li>
+<li><strong>只在 val 上选</strong>：备选阈值只设少数几档，用多个随机种子，并报告置信区间。</li>
+</ul>
+<p>第一轮用的是 CLLM 论文的默认阈值（0.2 / 0.2），没有根据 test 调过。</p>
+<h3>3.6 我们的现状</h3>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>已有</th>
+<th>缺少</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>标签对不对</td>
+<td>CLLM，裁判独立、只用真实数据</td>
+<td>多个裁判投票（cleanlab、KNN）</td>
+</tr>
+<tr>
+<td>难度合不合适</td>
+<td>删了"很确定地错"的</td>
+<td>删掉"太容易"的</td>
+</tr>
+<tr>
+<td>有没有用</td>
+<td>无</td>
+<td>Data-OOB / KNN-Shapley，CPU 上就能算</td>
+</tr>
+<tr>
+<td>阈值</td>
+<td>论文默认值</td>
+<td>用注入错误来校准</td>
+</tr>
+</tbody>
+</table></div></section>
+<section class="tab" data-tab="第三步 加入训练"><div class="doc"><h2>4. 第三步：把数据加进训练</h2>
+<h3>4.1 直接拼接的问题</h3>
+<p>第一轮用的是直接拼接：4 万条真实数据加上 2,000 条生成数据，混在一起训练。这样有三个问题。</p>
+<ol>
+<li><strong>生成数据被当成和真实数据一样可信</strong>，但它的标签可能是错的。</li>
+<li>
+<p><strong>正负样本的比例被悄悄改变了。</strong> 原来非法地址约占 5%：</p>
+<ul>
+<li>C1、M1 加的全是非法地址，比例变成约 9.5%；</li>
+<li>M2、M3、C2 正负各半，比例变成约 7%。</li>
+</ul>
+<p>模型学到的"非法地址有多常见"变了，输出的概率和判断阈值都会跟着变。所以第一轮各组之间的差别，<strong>有一部分可能只是比例不同造成的</strong>，并不是数据好坏造成的。</p>
+</li>
+<li>
+<p><strong>模型分不出哪些是生成的。</strong> 如果生成数据有某种系统性的"口音"，模型会把这种口音也当成规律学进去。</p>
+</li>
+</ol>
+<p>Kuo 等（2024 年 10 月，ICLR 2025）发现，不加处理的 LLM 生成数据，效果可能还不如少用一些真实数据。</p>
+<h3>4.2 自我改进工作的通用做法</h3>
+<table>
+<thead>
+<tr>
+<th>做法</th>
+<th>含义</th>
+<th>出处</th>
+<th>我们做到了吗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>累积，不替换</td>
+<td>真实数据永远全部保留，每轮的新数据往上加</td>
+<td>KITE、LLM2LLM、Pioneer；理论依据见第 5.3 节</td>
+<td>是</td>
+</tr>
+<tr>
+<td>从基座重训</td>
+<td>每轮都从原始模型开始训练</td>
+<td>LLM2LLM：接着训 14.7%，从基座重训 23.7%</td>
+<td>是</td>
+</tr>
+<tr>
+<td>回放旧数据</td>
+<td>新一轮训练里混入上一版用过的数据，防止遗忘</td>
+<td>Pioneer：混入 10–20%</td>
+<td>是（每轮用全部真实数据）</td>
+</tr>
+<tr>
+<td>回归门</td>
+<td>留一组原来判对的样本；新模型在上面退步太多，就不采用</td>
+<td>Pioneer：退步超过 2 条就回滚</td>
+<td><strong>否</strong></td>
+</tr>
+<tr>
+<td>正负成对加入（2-for-1）</td>
+<td>每造一个难例，同时配一个长得很像、但标签相反的样本</td>
+<td>Pioneer</td>
+<td><strong>否</strong></td>
+</tr>
+<tr>
+<td>只留能学的数据</td>
+<td>删掉太容易和学不会的</td>
+<td>KITE</td>
+<td>一半</td>
+</tr>
+</tbody>
+</table>
+<p><strong>正负成对加入</strong>有两个好处：</p>
+<ul>
+<li>模型能直接学到"边界在哪里"；</li>
+<li>正负样本数量自然相等，类别比例不会被改变，正好解决 4.1 的第 2 个问题。</li>
+</ul>
+<h3>4.3 可以叠加的训练技巧</h3>
+<table>
+<thead>
+<tr>
+<th>技巧</th>
+<th>做法</th>
+<th>出处</th>
+<th>成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>合成标记</td>
+<td>生成数据的输入前加一个标记 <code>[SYN]</code>，预测时不加，让模型把生成数据的"口音"归到这个标记上</td>
+<td>Tagged Back-Translation（WMT 2019）</td>
+<td><strong>只改数据，几乎零成本</strong></td>
+</tr>
+<tr>
+<td>降低权重</td>
+<td>生成数据在训练中的权重小于 1，或者每条单独算一个权重</td>
+<td>DIMP-Loss（ICLR 2025）、SunGen（ICLR 2023）</td>
+<td>要改训练程序</td>
+</tr>
+<tr>
+<td>软标签</td>
+<td>标签不写成 1 / 0，而是 0.85 / 0.15，承认可能有错</td>
+<td>SuperGen（NeurIPS 2022）</td>
+<td>要改训练程序</td>
+</tr>
+<tr>
+<td>两阶段</td>
+<td>先只用真实数据训练，再在混合数据上小步继续训练</td>
+<td>Dong 等（ACL 2024）</td>
+<td>可能省计算，但和"从基座重训"冲突</td>
+</tr>
+</tbody>
+</table>
+<h3>4.4 单轮和多轮在这一步的区别</h3>
+<p>在一轮之内，"怎么混合数据"这件事，自我改进的工作和普通工作没有区别，用的都是上面这些技巧。区别出现在轮与轮之间：</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>只训一次</th>
+<th>多轮自我改进</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上一轮生成的数据怎么办</td>
+<td>不存在这个问题</td>
+<td>累积保留，每轮用当前的筛选器重新筛一遍</td>
+</tr>
+<tr>
+<td>从哪里开始训练</td>
+<td>基座</td>
+<td>仍然从基座，不在上一轮的模型上接着训</td>
+</tr>
+<tr>
+<td>新模型变差了</td>
+<td>直接报告</td>
+<td>回归门：不采用，回到上一版</td>
+</tr>
+<tr>
+<td>下一轮加什么、加多少</td>
+<td>人事先定好</td>
+<td>按上一轮的效果决定</td>
+</tr>
+</tbody>
+</table>
+<h3>4.5 下一次实验的做法</h3>
+<ol>
+<li>4 万条真实数据全部保留，从基座重训；</li>
+<li><strong>正负成对加入，把非法地址的比例固定在约 5%</strong>；</li>
+<li>生成数据加 <code>[SYN]</code> 标记；</li>
+<li>用 CLLM 删掉可疑数据，再试着删掉"太容易"的数据；</li>
+<li>设回归门；</li>
+<li>所有选择只看 val，test 不参与。</li>
+</ol>
+<p>第 2、3、4 条只改数据，不改训练程序，可以先在便宜的 CPU 模型上试。</p></div></section>
+<section class="tab" data-tab="第四步 多轮"><div class="doc"><h2>5. 第四步：一轮一轮做下去</h2>
+<h3>5.1 代表工作</h3>
+<table>
+<thead>
+<tr>
+<th>工作</th>
+<th>时间 / 发表</th>
+<th>怎么循环</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>LLM2LLM</strong></td>
+<td>2024 年 3 月，ACL 2024 Findings</td>
+<td>学生在真实题目上的错题 → 老师仿写 → 累积，每轮从基座重训</td>
+<td>10 轮。迭代版 23.7%，一次性生成同样多的数据只有 16.3%</td>
+</tr>
+<tr>
+<td><strong>KITE</strong></td>
+<td>2026 年 7 月，arXiv 预印本</td>
+<td>诊断弱技能 → 生成 → 中间难度筛选 → 累积，每轮从基座重训</td>
+<td>5 轮，比各种基线都好，但提升很小（72.86 对 71.92）</td>
+</tr>
+<tr>
+<td><strong>R-Zero</strong></td>
+<td>2025 年 8 月，ICLR 2026</td>
+<td>出题和解题模型共同进化</td>
+<td>约 3 轮后崩溃（答案准确率 79% → 63%）</td>
+</tr>
+<tr>
+<td>ReST-EM</td>
+<td>TMLR 2024</td>
+<td>采样 → 按正确性过滤 → 每轮从基座训练</td>
+<td>数学题 3 轮 41.0 → 41.9；代码题第 2 轮就退步</td>
+</tr>
+<tr>
+<td>Self-Rewarding</td>
+<td>ICML 2024</td>
+<td>模型自己当评审，迭代训练</td>
+<td>3 轮 9.9 → 15.4 → 20.4</td>
+</tr>
+<tr>
+<td>SMOTEBoost</td>
+<td>PKDD 2003</td>
+<td>每轮针对少数类做 SMOTE，再重新加权</td>
+<td>经典的、便宜的多轮基线</td>
+</tr>
+<tr>
+<td>DataEnvGym</td>
+<td>ICLR 2025</td>
+<td>老师 agent 规划每轮的数据</td>
+<td>专门的评测基准；数学 +4.8</td>
+</tr>
+</tbody>
+</table>
+<p><strong>现状</strong>：这类工作大多做数学和代码，因为答案能验证。2026 年开始出现分类任务上的闭环（Pioneer Agent、Curate-Train-Refine），但都是文本分类，而且都还是预印本。<strong>"表格数据 + 类别极不平衡 + 时间漂移"这个设定上，还没有现成的框架。</strong> 我们的设定有新意，但也没有现成的基线可以直接对比。</p>
+<h3>5.2 经验规律</h3>
+<ul>
+<li>一般跑 2–4 轮，第 2–3 轮就饱和，或者开始回落。</li>
+<li>多轮要有用，需要同时满足三个条件：<ul>
+<li>筛选器可靠；</li>
+<li>始终保留真实数据，新数据累积而不是替换；</li>
+<li>每轮的种子来自最新模型在真实数据上犯的错误，不从生成数据再生成。</li>
+</ul>
+</li>
+<li>每轮都从基座重训。</li>
+</ul>
+<h3>5.3 风险</h3>
+<ol>
+<li><strong>模型崩溃。</strong> 如果每轮都用生成数据<strong>替换</strong>真实数据，分布的尾部会最先消失（Shumailov 等，Nature 2024）。我们的非法地址只占 5%，正好就是尾部。如果<strong>累积</strong>保留，误差有上界（Gerstgrasser 等，2024）。</li>
+<li><strong>标签无法验证。</strong> 我们的处境更像 R-Zero：错误标签会逐轮累积。所以需要独立的裁判，轮数也要少。</li>
+<li><strong>筛选器的偏差会被放大。</strong> 按某个分数反复筛选，等于在优化这个分数，筛选器有什么偏差，模型就会一轮轮朝那个方向偏（Ferbach 等，2024）。每轮都保留真实数据，可以保证稳定。</li>
+<li><strong>"可学的信息"没有增加。</strong> 一篇 ICML 2026 的立场论文指出，自我改进之所以停滞，往往是因为数据越来越多，可学的新信息却没有增加。如果某个弱点连真实数据都学不会，生成再多也没用。</li>
+<li><strong>在 val 上反复选择会过拟合。</strong> 每轮都在同一份 val 上挑最好的方案，选出来的方案会越来越贴合这份 val 的偶然特点。第一轮已经有迹象：val 上几乎每组都比 C0 好，test 上只有两组不比 C0 差；val 和 test 的排序一致性只有 0.55–0.67。</li>
+</ol>
+<h3>5.4 多轮时，筛选要怎么变</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>单轮</th>
+<th>多轮</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>判断标签</td>
+<td>筛一次</td>
+<td>用<strong>独立、固定</strong>的裁判，每轮不变</td>
+</tr>
+<tr>
+<td>判断难度</td>
+<td>筛一次</td>
+<td>每轮用<strong>最新的模型</strong>重新算。模型变强后，原来难的会变简单</td>
+</tr>
+<tr>
+<td>旧数据</td>
+<td>不存在</td>
+<td>每轮重新筛</td>
+</tr>
+<tr>
+<td>被删掉的数据</td>
+<td>丢掉</td>
+<td>反馈给下一轮：被删得多的弱点少给预算，或者换方法</td>
+</tr>
+<tr>
+<td>筛选器本身</td>
+<td>开始时验证一次</td>
+<td>每轮检查：用一组故意错标的数据，看它还能不能找出来；同时记录被删数据里非法地址的比例</td>
+</tr>
+</tbody>
+</table>
+<p>一句话：<strong>标签交给独立的裁判，难度交给当前的模型。</strong></p>
+<h3>5.5 怎么避免在 val 上过拟合</h3>
+<p>把 val 按"标签 × 弱点类型"分层，用固定的随机种子切成两份：</p>
+<ul>
+<li><strong>val_select</strong>（约 60%）：用来选方案、选比例、选 checkpoint；</li>
+<li><strong>val_report</strong>（约 40%）：每轮只评估选中的那一个方案，<strong>不参与任何选择</strong>，同时充当回归门。</li>
+</ul>
+<p>读法：</p>
+<ul>
+<li>两份上的分数一起涨，说明真的在变好，继续；</li>
+<li>val_select 涨、val_report 不涨，说明开始过拟合，停下；</li>
+<li>两份都不涨，说明已经饱和，停下。</li>
+</ul>
+<p>test 只在所有轮次结束后用一次。代价是两份都变小了，每个弱点类型里的非法地址更少，所以分弱点类型的结果只用来排序，并附上置信区间。</p>
+<h3>5.6 怎么证明"多轮真的有效"</h3>
+<table>
+<thead>
+<tr>
+<th>组</th>
+<th>设置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>实验组</td>
+<td>跑 K 轮</td>
+</tr>
+<tr>
+<td>对照 1</td>
+<td><strong>一次性生成</strong>：同样多的生成数据、同样的计算量，只做一轮（LLM2LLM 就是这样比较的）</td>
+</tr>
+<tr>
+<td>对照 2</td>
+<td>同样的预算，每轮随机选择生成方法</td>
+</tr>
+<tr>
+<td>对照 3</td>
+<td>不生成，只给真实的难样本加大权重</td>
+</tr>
+<tr>
+<td>对照 4</td>
+<td>只用真实数据，换多个随机种子</td>
+</tr>
+</tbody>
+</table>
+<p>在锁住的 test 上，报告每一轮的结果曲线。</p></div></section>
+<!--STEP_SECTIONS_END-->
 
 <section class="tab" data-tab="第一轮结果">
   <h2>Stage 1：单轮闭环的结果（Elliptic++ 地址级 × Elephant-1，test AUPRC）</h2>
@@ -127,10 +942,10 @@
 const DATA = {
   updated: "2026-11-26",
   steps: [
-    {n:"1. 生成", q:"针对模型的弱点，怎么造数据？", a:"找弱点 → 先确认能靠补数据修好 → 定向生成。有些弱点是数据本身信息不够，补数据没用。"},
-    {n:"2. 筛选", q:"造出来的数据，哪些能用？", a:"回答三个问题：标签对不对、难度合不合适、有没有用。标签由独立的裁判判断。"},
-    {n:"3. 加入训练", q:"怎么和原始数据一起训练？", a:"真实数据全留、每次从基座重训、正负成对加入保持比例、退步就不采用。"},
-    {n:"4. 多轮", q:"怎么一轮轮做下去不越做越差？", a:"2–4 轮饱和；标签无法验证时轮数要少、筛选要严，并和一次性生成对比。"}
+    {n:"第一步 生成", q:"针对模型的弱点，怎么造数据？", a:"找弱点 → 先确认能靠补数据修好 → 定向生成。有些弱点是数据本身信息不够，补数据没用。"},
+    {n:"第二步 筛选", q:"造出来的数据，哪些能用？", a:"回答三个问题：标签对不对、难度合不合适、有没有用。标签由独立的裁判判断。"},
+    {n:"第三步 加入训练", q:"怎么和原始数据一起训练？", a:"真实数据全留、每次从基座重训、正负成对加入保持比例、退步就不采用。"},
+    {n:"第四步 多轮", q:"怎么一轮轮做下去不越做越差？", a:"2–4 轮饱和；标签无法验证时轮数要少、筛选要严，并和一次性生成对比。"}
   ],
   kpis: [
     {v:"0.452", l:"基线 C0 test AUPRC"},
@@ -233,17 +1048,19 @@ const DATA = {
     "多轮实验暂不尝试，先讨论"
   ],
   log: [
+    "2026-11-26：加入每一步的详细介绍（背景、生成、筛选、加入训练、多轮），概览里的步骤卡片可点击跳转",
     "2026-11-26：建立看板。内容来自《让模型自己补数据》完整报告：2025–2026 年 RSI 方向工作为主线，37 篇文献"
   ]
 };
 
 const tabs=[...document.querySelectorAll('section.tab')].map(s=>s.dataset.tab);
 const nav=document.getElementById('nav');
-tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;if(!i)b.classList.add('on');b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.dataset.tab===t));};nav.appendChild(b);});
+function go(t){document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.textContent===t));document.querySelectorAll('section.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));window.scrollTo(0,0);}
+tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;if(!i)b.classList.add('on');b.onclick=()=>go(t);nav.appendChild(b);});
 document.getElementById('updated').textContent='最后更新 '+DATA.updated;
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 document.getElementById('kpis').innerHTML=DATA.kpis.map(k=>`<div class="card kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('');
-document.getElementById('flow').innerHTML=DATA.steps.map((s,i)=>`<div class="card step"><div class="n">${s.n}</div><h3>${s.q}</h3><p>${s.a}</p></div>`+(i<DATA.steps.length-1?'<span class="arrow">→</span>':'<span class="arrow">↺</span>')).join('');
+document.getElementById('flow').innerHTML=DATA.steps.map((s,i)=>`<div class="card step" onclick="go('${s.n}')"><div class="n">${s.n}</div><h3>${s.q}</h3><p>${s.a}</p><div class="more">看详细介绍 →</div></div>`+(i<DATA.steps.length-1?'<span class="arrow">→</span>':'<span class="arrow">↺</span>')).join('');
 const tbl=(id,head,rows,fmt)=>{document.getElementById(id).innerHTML='<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map((c,j)=>`<td>${fmt?fmt(c,j):esc(c)}</td>`).join('')+'</tr>').join('');};
 tbl('stage1',['组','做法','test AUPRC','相对 C0','备注'],DATA.stage1,(c,j)=>j===3&&/^−/.test(c)?`<span class="status-no">${c}</span>`:esc(c));
 tbl('cells',['保留 / 生成',...DATA.cells.cols],DATA.cells.rows,(c,j)=>{const v=parseInt(c);return j>0&&v<50?`<span class="status-no">${c}</span>`:esc(c)});
