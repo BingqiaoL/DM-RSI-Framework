@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Generation RSI · 调研看板</title>
+<style>
+  :root{--fg:#1d1d1f;--muted:#6e6e73;--accent:#2b59c3;--line:#e3e3e8;--soft:#f5f6f8;--card:#fff;--good:#1f7a3a;--warn:#a15c00;--bad:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Helvetica Neue",Arial,sans-serif;color:var(--fg);background:#eef0f4;line-height:1.55}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:22px 32px 16px}
+  header h1{margin:0;font-size:24px}
+  header .sub{color:var(--muted);font-size:14px;margin-top:4px}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+  nav button{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:5px 14px;font-size:14px;cursor:pointer;color:var(--fg)}
+  nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  main{max-width:1180px;margin:22px auto;padding:0 20px}
+  section.tab{display:none}
+  section.tab.on{display:block}
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:900px){.g4,.g3,.g2{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card p{margin:4px 0;font-size:14px}
+  .kpi .v{font-size:28px;font-weight:700}
+  .kpi .l{font-size:13px;color:var(--muted)}
+  h2{font-size:19px;margin:26px 0 10px}
+  .step{border-top:4px solid var(--accent)}
+  .step .n{font-size:12px;color:var(--accent);font-weight:700;letter-spacing:.04em}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .flow .card{flex:1;min-width:180px}
+  .arrow{align-self:center;color:var(--accent);font-size:22px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+  th{background:var(--soft);font-weight:600;position:sticky;top:0}
+  .tag{display:inline-block;font-size:12px;border-radius:4px;padding:1px 7px;margin:1px 2px 1px 0;background:var(--soft);border:1px solid var(--line)}
+  .t-peer{background:#e7f4ea;border-color:#bfe0c7;color:var(--good)}
+  .t-pre{background:#fff4e0;border-color:#f0d6a8;color:var(--warn)}
+  .rel-高{color:var(--good);font-weight:700}.rel-中{color:var(--warn);font-weight:600}.rel-低{color:var(--muted)}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+  .filters select,.filters input{font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .filters input{min-width:220px}
+  .count{color:var(--muted);font-size:13px}
+  .status-yes{color:var(--good);font-weight:700}.status-no{color:var(--bad);font-weight:700}.status-half{color:var(--warn);font-weight:700}
+  .note{background:#f0f4fc;border-left:4px solid var(--accent);padding:10px 14px;border-radius:4px;font-size:14px;margin:10px 0}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  ul{margin:6px 0;padding-left:20px}
+  li{font-size:14px;margin:3px 0}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin:30px 0}
+  .tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>让模型自己补数据 · 调研看板</h1>
+  <div class="sub">Decision Model RSI · Data Generation · 数据生成、筛选与多轮自我改进 · <span id="updated"></span></div>
+  <nav id="nav"></nav>
+</header>
+<main>
+
+<section class="tab on" data-tab="概览">
+  <div class="grid g4" id="kpis"></div>
+
+  <h2>我们在做什么</h2>
+  <div class="card"><p>判断比特币地址是否涉及非法活动的模型（Elephant-1，90 亿参数）会犯错。我们想让它<b>自己找出错在哪里、针对这些地方造训练数据、筛掉不可靠的数据、再重新训练</b>，并且反复做几轮，每轮都比上一轮好。这就是"数据层面的递归自我改进"（data-level RSI）。</p></div>
+
+  <h2>一个循环的四步</h2>
+  <div class="flow" id="flow"></div>
+
+  <h2>对我们最重要的三点</h2>
+  <div class="grid g3">
+    <div class="card"><h3>有的弱点补数据修不好</h3><p>只有 1–2 笔交易的非法地址（FN1），真实数据里 23.6% 本身就和规律冲突；把真实失败直接加进训练是 −0.104。预算应放到能修好的地方。</p></div>
+    <div class="card"><h3>缺"有没有用"的判断</h3><p>CLLM 能判断标签可不可疑，但不能判断一条数据对模型有没有帮助。要补 Data-OOB / KNN-Shapley（CPU 就能算）。</p></div>
+    <div class="card"><h3>正负比例被改变了</h3><p>第一轮新加的数据把非法地址比例从 5% 变成了 7–9.5%，干扰了结论。下一次要正负成对加入，固定比例。</p></div>
+  </div>
+</section>
+
+<section class="tab" data-tab="第一轮结果">
+  <h2>Stage 1：单轮闭环的结果（Elliptic++ 地址级 × Elephant-1，test AUPRC）</h2>
+  <div class="card tw"><table id="stage1"></table></div>
+  <div class="note">基线 C0 只用 4 万条真实数据训练，test AUPRC 0.452。"显著" = 配对 bootstrap 95% 区间不含 0。</div>
+  <h2>CLLM 筛选后各"弱点 × 方法"保留比例</h2>
+  <div class="card tw"><table id="cells"></table></div>
+  <div class="note">LLM 生成的问题集中在 FN1、FN2；FN0 和两个 FP 类基本没问题。SMOTE 留在真实分布里，保留比例最高。</div>
+</section>
+
+<section class="tab" data-tab="文献库">
+  <h2>文献库</h2>
+  <div class="filters">
+    <input id="q" placeholder="搜索标题、要点…">
+    <select id="fStep"><option value="">全部步骤</option></select>
+    <select id="fRev"><option value="">全部发表状态</option><option value="peer">已同行评审</option><option value="pre">预印本</option></select>
+    <select id="fRel"><option value="">全部适用度</option><option>高</option><option>中</option><option>低</option></select>
+    <span class="count" id="cnt"></span>
+  </div>
+  <div class="tw"><table id="papers"></table></div>
+</section>
+
+<section class="tab" data-tab="我们的现状">
+  <h2>和领域通用做法对照</h2>
+  <div class="card tw"><table id="status"></table></div>
+  <h2>多轮时要改变的地方</h2>
+  <div class="card tw"><table id="multi"></table></div>
+</section>
+
+<section class="tab" data-tab="下一步">
+  <h2>建议的下一步（按成本从低到高）</h2>
+  <div class="card tw"><table id="next"></table></div>
+  <div class="note">需要 GPU 或 API 的步骤，每一步提交前单独确认。</div>
+  <h2>已定的决定</h2>
+  <div class="card"><ul id="decisions"></ul></div>
+</section>
+
+<section class="tab" data-tab="更新日志">
+  <h2>更新日志</h2>
+  <div class="card"><ul id="log"></ul></div>
+</section>
+
+</main>
+<footer>完整报告：<a href="report.pdf">PDF</a> · <a href="report.md">Markdown</a> · "预印本"= 只在 arXiv 上、尚未同行评审 · 每周更新</footer>
+
+<script>
+const DATA = {
+  updated: "2026-11-26",
+  steps: [
+    {n:"1. 生成", q:"针对模型的弱点，怎么造数据？", a:"找弱点 → 先确认能靠补数据修好 → 定向生成。有些弱点是数据本身信息不够，补数据没用。"},
+    {n:"2. 筛选", q:"造出来的数据，哪些能用？", a:"回答三个问题：标签对不对、难度合不合适、有没有用。标签由独立的裁判判断。"},
+    {n:"3. 加入训练", q:"怎么和原始数据一起训练？", a:"真实数据全留、每次从基座重训、正负成对加入保持比例、退步就不采用。"},
+    {n:"4. 多轮", q:"怎么一轮轮做下去不越做越差？", a:"2–4 轮饱和；标签无法验证时轮数要少、筛选要严，并和一次性生成对比。"}
+  ],
+  kpis: [
+    {v:"0.452", l:"基线 C0 test AUPRC"},
+    {v:"+0.093", l:"CLLM 筛选的效果（M2 → M2cllm，显著）"},
+    {v:"−0.104", l:"直接加真实失败（C2，显著变差）"},
+    {v:"1 轮", l:"已跑通的轮数（尚未多轮）"}
+  ],
+  stage1: [
+    ["C0 基线","只用 4 万条真实数据","0.452","—",""],
+    ["C1 SMOTE","真实非法地址之间插值","0.473","+0.021","AUROC +0.047 显著"],
+    ["M1 Borderline-SMOTE","只在靠近合法地址的非法地址间插值","0.416","−0.035",""],
+    ["C2 真实失败","直接加入判错的真实样本","0.347","−0.104","显著变差"],
+    ["M2 LLM 仿写（LLM2LLM 式）","LLM 看一条错题写 5 条类似的","0.363","−0.088","显著变差"],
+    ["M2 + CLLM","同上，删掉标签可疑的 576 条","0.456","+0.005","F1 +0.051 显著；比 M2 高 0.093（显著）"],
+    ["M3 LLM 按模式（PaDA 式）","先总结错误模式再写","0.409","−0.043","后期越训越差"]
+  ],
+  cells: {
+    cols:["FN0","FN1","FN2","FP0","FP1"],
+    rows:[
+      ["C1 SMOTE","92%","89%","84%","—","—"],
+      ["M1 Borderline","86%","75%","81%","—","—"],
+      ["C2 真实失败","95%","75%","83%","97%","100%"],
+      ["M2 仿写","88%","40%","51%","95%","100%"],
+      ["M3 按模式","77%","14%","7%","83%","100%"]
+    ]
+  },
+  papers: [
+    {name:"Pioneer Agent",date:"2026-04",venue:"arXiv",peer:false,step:"生成",rel:"高",point:"先用探针确认弱点能靠训练修好；正负成对加入；回归门 + 回滚；回放 10–20% 旧数据",url:"https://arxiv.org/abs/2604.09791"},
+    {name:"KITE",date:"2026-07",venue:"arXiv",peer:false,step:"生成",rel:"高",point:"诊断弱技能后生成；只留中间难度（不确定性 20–80 分位）；累积 + 每轮从基座重训；发现'能力两极化'",url:"https://arxiv.org/abs/2607.17043"},
+    {name:"Curate-Train-Refine",date:"2026-01",venue:"arXiv",peer:false,step:"生成",rel:"高",point:"LLM 看分类器（SetFit）的错误、合成难例、循环；流程和我们最像，结果要打折扣",url:"https://arxiv.org/abs/2601.16530"},
+    {name:"SwS",date:"2025-06",venue:"NeurIPS 2025",peer:true,step:"生成",rel:"中",point:"反复做错的题当弱点，抽概念出新题；数学 7B +10%",url:"https://arxiv.org/abs/2506.08989"},
+    {name:"LLM2LLM",date:"2024-03",venue:"ACL 2024 Findings",peer:true,step:"多轮",rel:"高",point:"错题仿写，累积 + 从基座重训；10 轮 23.7% vs 一次性 16.3%；= 我们的 M2",url:"https://arxiv.org/abs/2403.15042"},
+    {name:"PaDA-Agent",date:"2025-10",venue:"NeurIPS 2025 Workshop",peer:true,step:"生成",rel:"中",point:"先归纳错误模式再生成；= 我们的 M3",url:"https://arxiv.org/abs/2510.18143"},
+    {name:"R-Zero",date:"2025-08",venue:"ICLR 2026",peer:true,step:"多轮",rel:"中",point:"出题者和解题者共同进化；多数票伪标签逐轮变差 79%→63%，之后崩溃。警示：标签不可验证时要独立裁判、轮数少",url:"https://arxiv.org/abs/2508.05004"},
+    {name:"SynCo",date:"2026-10",venue:"arXiv",peer:false,step:"生成",rel:"中",point:"生成器和学习者用多智能体 RL 联合训练；生成器奖励含'能不能教会'",url:"https://arxiv.org/abs/2610.11345"},
+    {name:"EvoSyn",date:"2026-10",venue:"arXiv",peer:false,step:"生成",rel:"中",point:"不训练生成器，按学习者反馈修改生成空间和预算——我们能做的'生成器进化'",url:"https://arxiv.org/abs/2610.12593"},
+    {name:"Gödel Forest / RSIBench-Data",date:"2026-09",venue:"arXiv",peer:false,step:"多轮",rel:"高",point:"把造数据的策略组织成树搜索，按重训效果加深/剪枝；有代码和 benchmark",url:"https://arxiv.org/abs/2609.36675"},
+    {name:"DataEnvGym",date:"2024-10",venue:"ICLR 2025",peer:true,step:"多轮",rel:"高",point:"老师 agent 按学生弱技能规划数据；Stage 2 选择器参照它的 Skill-List",url:"https://arxiv.org/abs/2410.06215"},
+    {name:"Self-Play & Learnable Information Gain",date:"2026-02",venue:"ICML 2026（立场论文）",peer:true,step:"多轮",rel:"中",point:"自我改进停滞是因为可学信息没增加；连真实数据都学不会的弱点，生成再多也没用",url:"https://arxiv.org/abs/2603.02218"},
+    {name:"ReST-EM",date:"2023-12",venue:"TMLR",peer:true,step:"多轮",rel:"中",point:"每轮从基座训练；数学 3 轮小幅提升，代码第 2 轮就退步",url:"https://arxiv.org/abs/2312.06585"},
+    {name:"Self-Rewarding LM",date:"2024-01",venue:"ICML 2024",peer:true,step:"多轮",rel:"低",point:"模型自评迭代训练；依赖文本偏好",url:"https://arxiv.org/abs/2401.10020"},
+    {name:"CLLM",date:"2024",venue:"ICML 2024",peer:true,step:"筛选",rel:"高",point:"只用真实数据的 XGBoost 看训练动态，删标签冲突（hard）；我们在用，+0.093",url:"https://proceedings.mlr.press/v235/seedat24a.html"},
+    {name:"Confident Learning（cleanlab）",date:"2021",venue:"JAIR 2021",peer:true,step:"筛选",rel:"高",point:"样本外概率估计最可能标错的样本；可做投票成员",url:"https://github.com/cleanlab/cleanlab"},
+    {name:"AUM",date:"2020",venue:"NeurIPS 2020",peer:true,step:"筛选",rel:"高",point:"训练中标签 margin；'故意错标'法定阈值",url:"https://github.com/asappresearch/aum"},
+    {name:"Data-IQ",date:"2022",venue:"NeurIPS 2022",peer:true,step:"筛选",rel:"中",point:"easy / ambiguous / hard 分法（CLLM 采用）",url:"https://arxiv.org/abs/2210.13043"},
+    {name:"Dataset Cartography",date:"2020",venue:"EMNLP 2020",peer:true,step:"筛选",rel:"高",point:"模糊区数据对泛化最有帮助；和 KITE 扔掉高不确定端有冲突",url:"https://github.com/allenai/cartography"},
+    {name:"Data-OOB",date:"2023",venue:"ICML 2023",peer:true,step:"筛选",rel:"高",point:"随机森林袋外误差估计数据价值；CPU 快；补'有没有用'",url:"https://github.com/ykwon0407/dataoob"},
+    {name:"KNN-Shapley",date:"2019",venue:"VLDB 2019",peer:true,step:"筛选",rel:"高",point:"最近邻快速估计对 val 的贡献；CPU",url:"https://arxiv.org/abs/1908.08619"},
+    {name:"Montessori-Instruct",date:"2024-10",venue:"ICLR 2025",peer:true,step:"筛选",rel:"中",point:"合成数据对学生的影响力，用来训练生成器",url:"https://github.com/cxcscmu/Montessori-Instruct"},
+    {name:"Self-Verified Distillation",date:"2026-05",venue:"arXiv",peer:false,step:"筛选",rel:"中",point:"三道检查、评审全票通过才保留",url:"https://arxiv.org/abs/2605.26132"},
+    {name:"Provenance-Grounded Gating",date:"2026-06",venue:"arXiv",peer:false,step:"筛选",rel:"中",point:"注入已知错误评估过滤器；不同过滤器要组合；生成器强弱比过滤更重要",url:"https://arxiv.org/abs/2606.11127"},
+    {name:"Beyond Model Collapse: Verification",date:"2024-06",venue:"arXiv",peer:false,step:"筛选",rel:"高",point:"验证器即使不完美也能防止崩溃",url:"https://arxiv.org/abs/2406.07515"},
+    {name:"Not All LLM-Generated Data Are Equal（DIMP-Loss）",date:"2024-10",venue:"ICLR 2025",peer:true,step:"加入训练",rel:"高",point:"不处理的合成数据可能不如更少的真实数据；每条样本加权",url:"https://arxiv.org/abs/2410.21526"},
+    {name:"Tagged Back-Translation",date:"2019-06",venue:"WMT 2019",peer:true,step:"加入训练",rel:"高",point:"给合成数据加标记，零成本",url:"https://arxiv.org/abs/1906.06442"},
+    {name:"SuperGen",date:"2022-02",venue:"NeurIPS 2022",peer:true,step:"加入训练",rel:"中",point:"软标签 / label smoothing",url:"https://arxiv.org/abs/2202.04538"},
+    {name:"SunGen",date:"2022-05",venue:"ICLR 2023",peer:true,step:"加入训练",rel:"中",point:"为每条合成样本学权重",url:"https://arxiv.org/abs/2205.12679"},
+    {name:"Dong 等：SFT 数据组成",date:"2023-10",venue:"ACL 2024",peer:true,step:"加入训练",rel:"中",point:"总量比比例重要；先专项后混合",url:"https://arxiv.org/abs/2310.05492"},
+    {name:"Shumailov 等：模型崩溃",date:"2024",venue:"Nature 2024",peer:true,step:"多轮",rel:"高",point:"替换式循环中分布尾部最先消失",url:"https://www.nature.com/articles/s41586-024-07566-y"},
+    {name:"Gerstgrasser 等：累积 vs 替换",date:"2024-04",venue:"arXiv",peer:false,step:"多轮",rel:"高",point:"累积时误差有界",url:"https://arxiv.org/abs/2404.01413"},
+    {name:"Ferbach 等：筛选偏差放大",date:"2024-06",venue:"arXiv",peer:false,step:"多轮",rel:"高",point:"反复筛选 = 优化筛选分数；保留真实数据保证稳定",url:"https://arxiv.org/abs/2407.09499"},
+    {name:"EPIC",date:"2024-04",venue:"NeurIPS 2024",peer:true,step:"生成工具",rel:"高",point:"为少数类设计的 LLM 表格生成，不需训练；决定替代 M3",url:"https://arxiv.org/abs/2404.12404"},
+    {name:"TabEBM",date:"2024-09",venue:"NeurIPS 2024",peer:true,step:"生成工具",rel:"中",point:"每类一个能量模型，不需训练",url:"https://arxiv.org/abs/2409.16118"},
+    {name:"GReaT",date:"2022-10",venue:"ICLR 2023",peer:true,step:"生成工具",rel:"低",point:"行转句子续写；数值精度差",url:"https://arxiv.org/abs/2210.06280"},
+    {name:"SMOTEBoost",date:"2003",venue:"PKDD 2003",peer:true,step:"多轮",rel:"中",point:"经典、便宜的多轮基线",url:"https://link.springer.com/chapter/10.1007/978-3-540-39804-2_12"}
+  ],
+  status: [
+    ["生成","先确认弱点能不能修","否","FN1 可能修不好，第一轮仍投入大量预算"],
+    ["生成","生成工具适合少数类","一半","M3 在 FN1/FN2 失败 → 改用 EPIC"],
+    ["筛选","标签由独立裁判判断","是","CLLM：只用真实数据的 XGBoost"],
+    ["筛选","删掉太容易的","否","用上一轮 Elephant 的预测"],
+    ["筛选","判断'有没有用'","否","Data-OOB / KNN-Shapley"],
+    ["筛选","多裁判投票","否","cleanlab、KNN"],
+    ["筛选","阈值用注入错误校准","否","目前用论文默认 0.2 / 0.2"],
+    ["加入训练","累积，真实数据全留","是",""],
+    ["加入训练","每轮从基座重训","是",""],
+    ["加入训练","正负成对、固定比例","否","第一轮比例被改成 7–9.5%"],
+    ["加入训练","回归门","否","用 val_report 做"],
+    ["多轮","多轮循环","否","只跑了 1 轮"],
+    ["多轮","val 切成两份","否","val_select / val_report"]
+  ],
+  multi: [
+    ["判断标签","筛一次","独立、固定的裁判，每轮不变"],
+    ["判断难度","筛一次","每轮用最新模型重算"],
+    ["旧一轮的数据","不存在","累积，每轮重新筛"],
+    ["被删掉的数据","丢掉","反馈给下一轮的预算和生成方法"],
+    ["筛选器本身","开始验证一次","每轮用故意错标的数据体检"],
+    ["从哪里训练","基座","仍然从基座"],
+    ["模型变差","直接报告","回归门：不采用，回到上一版"]
+  ],
+  next: [
+    ["1","数据不变，只改加入方式：正负成对（固定比例）+ [SYN] 标记","CPU 先试；之后每组约 2.4 GPU 小时","第一轮的负面结果有多少来自加入方式"],
+    ["2","补'有没有用'：Data-OOB / KNN-Shapley、多裁判投票、删太容易的","CPU","减少误删少见但正确的非法地址"],
+    ["3","判断哪些弱点能修：估计对每类的收益和对其他类的伤害","主要 CPU","FN1 还值不值得生成"],
+    ["4","用 EPIC 替代 M3，并过 CLLM","API（先报条数和费用）","更适合少数类的 LLM 生成"],
+    ["5","多轮：CPU 模型上跑 3 轮，和一次性生成对比；再挑一轮用 Elephant 验证","先 CPU，后 GPU","多轮是否一轮比一轮好"]
+  ],
+  decisions: [
+    "2026-11-26：EPIC 替代 M3（只记入计划，未运行）",
+    "2026-11-26：M2 的 step100/200/400/500 已删除（保留 step300、final），未保存训练过程分数",
+    "多轮实验暂不尝试，先讨论"
+  ],
+  log: [
+    "2026-11-26：建立看板。内容来自《让模型自己补数据》完整报告：2025–2026 年 RSI 方向工作为主线，37 篇文献"
+  ]
+};
+
+const tabs=[...document.querySelectorAll('section.tab')].map(s=>s.dataset.tab);
+const nav=document.getElementById('nav');
+tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;if(!i)b.classList.add('on');b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.dataset.tab===t));};nav.appendChild(b);});
+document.getElementById('updated').textContent='最后更新 '+DATA.updated;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+document.getElementById('kpis').innerHTML=DATA.kpis.map(k=>`<div class="card kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('');
+document.getElementById('flow').innerHTML=DATA.steps.map((s,i)=>`<div class="card step"><div class="n">${s.n}</div><h3>${s.q}</h3><p>${s.a}</p></div>`+(i<DATA.steps.length-1?'<span class="arrow">→</span>':'<span class="arrow">↺</span>')).join('');
+const tbl=(id,head,rows,fmt)=>{document.getElementById(id).innerHTML='<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map((c,j)=>`<td>${fmt?fmt(c,j):esc(c)}</td>`).join('')+'</tr>').join('');};
+tbl('stage1',['组','做法','test AUPRC','相对 C0','备注'],DATA.stage1,(c,j)=>j===3&&/^−/.test(c)?`<span class="status-no">${c}</span>`:esc(c));
+tbl('cells',['保留 / 生成',...DATA.cells.cols],DATA.cells.rows,(c,j)=>{const v=parseInt(c);return j>0&&v<50?`<span class="status-no">${c}</span>`:esc(c)});
+tbl('status',['步骤','通用做法','我们做到了吗','说明'],DATA.status,(c,j)=>j===2?`<span class="status-${c==='是'?'yes':c==='否'?'no':'half'}">${c}</span>`:esc(c));
+tbl('multi',['','单轮','多轮'],DATA.multi);
+tbl('next',['#','做什么','资源','回答什么问题'],DATA.next);
+document.getElementById('decisions').innerHTML=DATA.decisions.map(d=>`<li>${esc(d)}</li>`).join('');
+document.getElementById('log').innerHTML=DATA.log.map(d=>`<li>${esc(d)}</li>`).join('');
+const steps=[...new Set(DATA.papers.map(p=>p.step))];
+const fStep=document.getElementById('fStep');steps.forEach(s=>{const o=document.createElement('option');o.textContent=s;fStep.appendChild(o);});
+document.getElementById('kpis').insertAdjacentHTML('beforeend','');
+function render(){
+  const q=document.getElementById('q').value.trim().toLowerCase(),st=fStep.value,rv=document.getElementById('fRev').value,rl=document.getElementById('fRel').value;
+  const rows=DATA.papers.filter(p=>(!st||p.step===st)&&(!rv||(rv==='peer')===p.peer)&&(!rl||p.rel===rl)&&(!q||(p.name+p.point+p.venue).toLowerCase().includes(q)))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('cnt').textContent=`${rows.length} / ${DATA.papers.length} 篇`;
+  document.getElementById('papers').innerHTML='<tr><th>论文</th><th>时间</th><th>发表</th><th>步骤</th><th>适用</th><th>要点</th></tr>'+rows.map(p=>`<tr><td><a href="${p.url}" target="_blank">${esc(p.name)}</a></td><td>${p.date}</td><td><span class="tag ${p.peer?'t-peer':'t-pre'}">${esc(p.venue)}${p.peer?'':' 预印本'}</span></td><td>${esc(p.step)}</td><td class="rel-${p.rel}">${p.rel}</td><td>${esc(p.point)}</td></tr>`).join('');
+}
+['q','fStep','fRev','fRel'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+render();
+</script>
+</body>
+</html>
