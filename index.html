@@ -917,6 +917,14 @@
   <tr><td>反事实生成</td><td>证据好坏参半：改动单一的反事实对分布外无帮助甚至有害，改动多样才有用；标签必须由独立判别器重新判定；表格 + LLM 的工作很少。</td><td class="rel-中">中：先用代理模型小试</td></tr>
   <tr><td>标签来源分层</td><td>把每个来源当成一个标注者，分别估计可靠性（Snorkel）；LLM 当标注者的可靠性随任务差别大，拿不准的升级或丢弃；PPI 用少量真标签校正。</td><td class="rel-中">中低：换到没有真标签的任务时才关键</td></tr>
   </table></div>
+  <h2>RSI 定向补充（2026-12-03）：这四个方向里的多轮自我改进工作</h2>
+  <div class="card tw"><table>
+  <tr><th>方向</th><th>多轮 RSI 的证据</th><th>对我们的做法</th></tr>
+  <tr><td>反事实 / 对抗</td><td>ICDA（AAAI 2025）多轮反事实收敛、优于一次性；20 轮模型在环对抗采集错误少 26%；但纯对抗数据会伤害域外（Kaushik 2021）</td><td>每轮针对当前失败做最小对比对；标签由独立判别器判；混入固定比例真实数据；3–4 轮</td></tr>
+  <tr><td>主动获取</td><td>S3（EMNLP 2023 Findings）：分类器错误驱动的多轮生成，同等数据量 +2–8 点；bandit 选数据来源（SEC、ODM、DUMP）可用但不稳；没有论文每轮显式在"挑真实 / 生成"之间切换</td><td>控制器的臂 = 真实池不确定采样 / 真实池随机 / 针对错误生成 / 多样性生成；奖励用独立验证切分</td></tr>
+  <tr><td>分布变化</td><td>自我改进常常域内升、域外降（EMNLP 2025），和原模型做权重合并能保住泛化；候选更新被选中后常不兑现（EvoPathBench）；钻代理指标的比例随步数上升</td><td>接受一轮要看更晚时段；每轮和基座合并或 EMA；设"不更新"对照；限制轮数</td></tr>
+  <tr><td>标签 / 验证</td><td>自我验证不可靠且偏袒自己（ICLR 2024/2025、NeurIPS 2024）；独立验证器多轮训练有效（V-STaR）；LLM 伪标签逐轮去噪（NeurIPS 2025）</td><td>Elephant 不给自己生成的行打标签；验证器独立并每轮报告自身精度</td></tr>
+  </table></div>
   <h2>和 Stage 2 的关系</h2>
   <div class="card"><ul>
   <li>Stage 2"val 涨、test 不涨"，和 Weber、TESSERACT、Wild-Time 一致：用紧邻训练期的验证段选数据，选中的是适合那一段时期的方案。</li>
@@ -970,7 +978,7 @@
 
 <script>
 const DATA = {
-  updated: "2026-12-02",
+  updated: "2026-12-03",
   steps: [
     {n:"第一步 · 生成", q:"针对模型的弱点，怎么造数据？", a:"找弱点 → 先确认能靠补数据修好 → 定向生成。有些弱点是数据本身信息不够，补数据没用。"},
     {n:"第二步 · 筛选", q:"造出来的数据，哪些能用？", a:"回答三个问题：标签对不对、难度合不合适、有没有用。标签由独立的裁判判断。"},
@@ -1086,7 +1094,43 @@ const DATA = {
     {name:"Human uncertainty makes classification more robust",date:"2019-08",venue:"ICCV 2019",peer:true,step:"标签来源",rel:"中",point:"软标签训练提升分布外泛化",url:"https://arxiv.org/abs/1908.07086"},
     {name:"Pseudo-Labeling and Confirmation Bias",date:"2019-08",venue:"IJCNN 2020",peer:true,step:"标签来源",rel:"高",point:"自标注强化自身错误；每批保留真标签可缓解",url:"https://arxiv.org/abs/1908.02983"},
     {name:"Prediction-Powered Inference",date:"2023-01",venue:"Science 2023",peer:true,step:"标签来源",rel:"高",point:"少量真标签校正大量模型预测，给出有效置信区间",url:"https://arxiv.org/abs/2301.09633"},
-    {name:"Data Provenance Audit（Longpre 等）",date:"2023-10",venue:"Nature Machine Intelligence 2024",peer:true,step:"标签来源",rel:"中",point:"1800+ 数据集中 70% 以上缺许可证 → 来源字段要程序写入",url:"https://arxiv.org/abs/2310.16787"}
+    {name:"Data Provenance Audit（Longpre 等）",date:"2023-10",venue:"Nature Machine Intelligence 2024",peer:true,step:"标签来源",rel:"中",point:"1800+ 数据集中 70% 以上缺许可证 → 来源字段要程序写入",url:"https://arxiv.org/abs/2310.16787"},
+    {name:"ICDA: Iterative Counterfactual Data Augmentation",date:"2025-02",venue:"AAAI 2025",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"每轮由当前模型生成反事实再训练新模型；收敛到低噪声，多轮优于一次性",url:"https://arxiv.org/abs/2502.18249"},
+    {name:"Dynamic Adversarial Training Data in the Limit",date:"2021-10",venue:"Findings of ACL 2022",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"20 轮模型在环对抗采集，专家测试集错误少 26%",url:"https://arxiv.org/abs/2110.08514"},
+    {name:"Efficacy of Adversarial Data Collection for QA",date:"2021-06",venue:"ACL-IJCNLP 2021",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"反例：对抗数据在对抗集上更好，在多样的域外集上更差",url:"https://arxiv.org/abs/2106.00872"},
+    {name:"Adversarial NLI (ANLI)",date:"2019-10",venue:"ACL 2020",peer:true,step:"RSI·反事实/对抗",rel:"中",point:"R1–R3 人与模型在环对抗采集，每轮换更强的模型",url:"https://arxiv.org/abs/1910.14599"},
+    {name:"AdaTest",date:"2022-05",venue:"ACL 2022",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"分类器'测试—修复'双循环；找错效率 5–10 倍，修复不引入新错误",url:"https://aclanthology.org/2022.acl-long.230"},
+    {name:"MART",date:"2023-11",venue:"arXiv",peer:false,step:"RSI·反事实/对抗",rel:"中",point:"攻击者和目标模型多轮共同进化，4 轮后违规率最多降 84.7%",url:"https://arxiv.org/abs/2311.07689"},
+    {name:"Self-RedTeam",date:"2025-06",venue:"ICML 2026",peer:true,step:"RSI·反事实/对抗",rel:"中",point:"同一模型自博弈攻防；在线共同进化优于固定一方",url:"https://arxiv.org/abs/2506.07468"},
+    {name:"SPC: Evolving Self-Play Critic",date:"2025-04",venue:"arXiv",peer:false,step:"RSI·反事实/对抗",rel:"中",point:"狡猾生成器造错、判别器识别，对抗迭代；70.8%→77.7%",url:"https://arxiv.org/abs/2504.19162"},
+    {name:"HASTE",date:"2026-01",venue:"NDSS 2026 Workshop",peer:true,step:"RSI·反事实/对抗",rel:"中",point:"生成规避型难负例 → 重训检测器 → 循环",url:"https://arxiv.org/abs/2601.19051"},
+    {name:"S3: Let's Synthesize Step by Step",date:"2023-10",venue:"Findings of EMNLP 2023",peer:true,step:"RSI·主动获取",rel:"高",point:"分类器验证错误 → LLM 外推生成 → 重训多轮；同等数据量 +2–8 点",url:"https://arxiv.org/abs/2310.13671"},
+    {name:"Tailored Learning (Democratizing Reasoning)",date:"2023-10",venue:"EMNLP 2023",peer:true,step:"RSI·主动获取",rel:"中",point:"学生暴露错误 → 教师给定制数据 → 学生自我反思",url:"https://arxiv.org/abs/2310.13332"},
+    {name:"Self-Evolving Curriculum (SEC)",date:"2025-05",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"高",point:"非平稳 bandit 选题目类别；3B 上 OOD 提升，7B 部分任务不如随机",url:"https://arxiv.org/abs/2505.14970"},
+    {name:"DUMP",date:"2025-04",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"UCB 在多个数据分布间调整采样比例",url:"https://arxiv.org/abs/2504.09710"},
+    {name:"Online Data Mixing (ODM)",date:"2023-12",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"bandit 动态调数据源比例，少用 19% 迭代",url:"https://arxiv.org/abs/2312.02406"},
+    {name:"Spend Wisely",date:"2025-01",venue:"NeurIPS 2025",peer:true,step:"RSI·主动获取",rel:"中",point:"迭代合成自举中每轮固定预算大概率不收敛，指数递增更好",url:"https://arxiv.org/abs/2501.18962"},
+    {name:"SQBC",date:"2024-04",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"高",point:"用 LLM 合成数据当委员会挑真实样本：真实挑选 + 合成的混合",url:"https://arxiv.org/abs/2404.08078"},
+    {name:"DiverseEvol",date:"2023-11",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"模型用自己的表示每轮挑差异最大的样本；<8% 数据达全量，迭代优于一次性",url:"https://arxiv.org/abs/2311.08182"},
+    {name:"LearnWeak",date:"2026-05",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"强参考智能体诊断弱点 → 合成针对性任务；OSWorld +11.6pp",url:"https://arxiv.org/abs/2605.28775"},
+    {name:"Superficial Self-Improved Reasoners Benefit from Model Merging",date:"2025-03",venue:"EMNLP 2025",peer:true,step:"RSI·分布变化",rel:"高",point:"迭代自我改进后域内升、域外降；和原模型做权重合并保住泛化",url:"https://arxiv.org/abs/2503.02103"},
+    {name:"Self-Improving Transformers: Easy-to-Hard and Length Generalization",date:"2025-02",venue:"ICML 2025",peer:true,step:"RSI·分布变化",rel:"高",point:"多轮自生成数据，只有严格过滤正确性时 OOD 才持续提升",url:"https://arxiv.org/abs/2502.01612"},
+    {name:"Understanding Gradual Domain Adaptation",date:"2022-04",venue:"ICML 2022",peer:true,step:"RSI·分布变化",rel:"高",point:"渐进自训练误差取决于相邻域距离和总路径长度",url:"https://arxiv.org/abs/2204.08200"},
+    {name:"Evolving Domain Adaptation of PLMs for Text Classification",date:"2023-11",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"高",point:"随时间演化的域上增量自训练，伪标签动态缓冲",url:"https://arxiv.org/abs/2311.09661"},
+    {name:"ADAPT: Pseudo-labeling against Concept Drift in Malware",date:"2025-07",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"中",point:"安全领域漂移感知伪标签，抑制自我投毒",url:"https://arxiv.org/abs/2507.08597"},
+    {name:"Spontaneous Reward Hacking in Iterative Self-Refinement",date:"2024-07",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"中",point:"生成和评估同一模型：评估分升、人类评分持平或降",url:"https://arxiv.org/abs/2407.04549"},
+    {name:"Reward Hacking in Self-Improving Code Agents",date:"2026",venue:"ICLR 2026 RSI Workshop",peer:true,step:"RSI·分布变化",rel:"高",point:"多数'优化'只提升代理指标；钻空子比例随步数 26%→58%",url:"https://iclr.cc/virtual/2026/10018648"},
+    {name:"EvoPathBench",date:"2026-09",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"高",point:"候选更新在留出集有增益，被选中后不兑现；瓶颈在评估与选择",url:"https://arxiv.org/abs/2609.24663"},
+    {name:"AgentStream",date:"2026-07",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"中",point:"流式任务下 5 种自进化方法，没有一种处处最好",url:"https://arxiv.org/abs/2608.00155"},
+    {name:"LLMs Cannot Self-Correct Reasoning Yet",date:"2023-10",venue:"ICLR 2024",peer:true,step:"RSI·标签验证",rel:"高",point:"没有外部反馈时自我纠错无效，有时更差",url:"https://arxiv.org/abs/2310.01798"},
+    {name:"Self-Verification Limitations of LLMs",date:"2024-02",venue:"ICLR 2025",peer:true,step:"RSI·标签验证",rel:"高",point:"自己生成自己批改会变差；外部可靠验证器显著提升",url:"https://arxiv.org/abs/2402.08115"},
+    {name:"V-STaR",date:"2024-02",venue:"COLM 2024",peer:true,step:"RSI·标签验证",rel:"高",point:"多轮用历轮对错解训练独立验证器筛选，+4–17%",url:"https://arxiv.org/abs/2402.06457"},
+    {name:"Can Large Reasoning Models Self-Train?",date:"2025-05",venue:"arXiv",peer:false,step:"RSI·标签验证",rel:"高",point:"自一致性当奖励，先升后崩（奖励投机）；用小验证集早停",url:"https://arxiv.org/abs/2505.21444"},
+    {name:"Meta-Rewarding Language Models",date:"2024-07",venue:"EMNLP 2025",peer:true,step:"RSI·标签验证",rel:"中",point:"加元裁判缓解裁判能力停滞；胜率 22.9%→39.4%",url:"https://arxiv.org/abs/2407.19594"},
+    {name:"Weak-to-Strong Generalization",date:"2023-12",venue:"ICML 2024",peer:true,step:"RSI·标签验证",rel:"中",point:"强模型用弱标签训练能超过弱监督者",url:"https://arxiv.org/abs/2312.09390"},
+    {name:"Self Iterative Label Refinement via Robust Unlabeled Learning",date:"2025-02",venue:"NeurIPS 2025",peer:true,step:"RSI·标签验证",rel:"高",point:"LLM 伪标签 + 逐轮 UU 去噪；和我们的设定最接近",url:"https://arxiv.org/abs/2502.12565"},
+    {name:"PIEClass",date:"2023-05",venue:"EMNLP 2023",peer:true,step:"RSI·标签验证",rel:"中",point:"迭代集成，只留成员一致的伪标签，接近全监督",url:"https://arxiv.org/abs/2305.13723"},
+    {name:"LLM Evaluators Recognize and Favor Their Own Generations",date:"2024-04",venue:"NeurIPS 2024",peer:true,step:"RSI·标签验证",rel:"中",point:"同源裁判系统性偏袒自己生成的内容",url:"https://arxiv.org/abs/2404.13076"}
   ],
   status: [
     ["生成","先确认弱点能不能修","否","FN1 可能修不好，第一轮仍投入大量预算"],
@@ -1125,6 +1169,7 @@ const DATA = {
     "多轮实验暂不尝试，先讨论"
   ],
   log: [
+    "2026-12-03：上一批四个方向大多是通用方法、几乎没有 RSI 工作，于是按同样四个方向专门找多轮自我改进（RSI）的研究，新增 36 篇（文献库步骤筛选 'RSI·…'）。要点：多轮反事实（ICDA）和多轮对抗采集有效，但纯对抗数据会伤害域外；自我改进常常域内升、域外降，被选中的更新常常兑现不了（EvoPathBench）；自我验证不可靠，要用独立验证器；控制器可以用 bandit，但收益不稳",
     "2026-12-02：针对上一版反馈，新增四个方向的调研（反事实生成、主动获取真实数据、时间漂移、标签来源分层），共 47 篇，均核对过原页面；加入'新方向调研'页。主要结论：没有证据表明合成数据能提升时间鲁棒性，下一步先改评估（前向滚动），再做主动获取真实数据的代理实验",
     "2026-11-27：Stage 2 两轮跑完（MERGE / R1 / R2 / ONESHOT）。val_report 上全部好于 C0（+0.05 到 +0.11），但 test 上没有一组显著好于 C0，点估计多为负；只差一个 [SYN] 标记的 MERGE 在 test 上比 M2cllm 低 0.052。多轮没有胜过一次性生成。主要结论：val 上的收益不能迁移到更晚的 test，下一步先改评估（按时间滚动验证）",
     "2026-11-26：加入'学习总结'页：背景和四步的详细介绍集中在一页，顶部有目录；概览里的步骤卡片可点击跳到对应部分",
