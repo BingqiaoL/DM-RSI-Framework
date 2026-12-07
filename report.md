@@ -439,4 +439,4 @@ test 只在所有轮次结束后用一次。代价是两份都变小了，每个
 
 ## 参考文献
 
-全部文献已迁到独立仓库维护：[BingqiaoL/Reading-list（jev 分支）](https://github.com/BingqiaoL/Reading-list/tree/jev)，按研究步骤分组，含发表状态、适用度和一句话要点。
+全部文献已迁到独立仓库维护：[BingqiaoL/Reading-list（data-rsi 分支）](https://github.com/BingqiaoL/Reading-list/tree/data-rsi)，按研究步骤分组，含发表状态、适用度和一句话要点。

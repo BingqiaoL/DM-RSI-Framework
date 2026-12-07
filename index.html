@@ -966,12 +966,12 @@
   <li>反事实小试（CPU）：真实值替换，每条只改 1–3 个特征，由独立 GBDT 判标签，和 [SYN] 对照。</li>
   <li>标签来源测量（以后）：隐藏 2–5k 条真实标签，测规则、Elephant 零样本、强 LLM 各自的准确率和校准。</li>
   </ol></div>
-  <div class="note">代理模型（XGBoost）和 Elephant 的排序相关只有 0.29：代理实验只用于淘汰明显不行的方案，最终仍要在 Elephant 上验证。文献见 <a href="https://github.com/BingqiaoL/Reading-list/tree/jev" target="_blank">Reading-list（jev 分支）</a>。</div>
+  <div class="note">代理模型（XGBoost）和 Elephant 的排序相关只有 0.29：代理实验只用于淘汰明显不行的方案，最终仍要在 Elephant 上验证。文献见 <a href="https://github.com/BingqiaoL/Reading-list/tree/data-rsi" target="_blank">Reading-list（data-rsi 分支）</a>。</div>
 </section>
 
 <section class="tab" data-tab="文献库">
   <h2>文献库</h2>
-  <p>文献库已迁到独立仓库维护：<a href="https://github.com/BingqiaoL/Reading-list/tree/jev" target="_blank">BingqiaoL/Reading-list（jev 分支）</a>，按研究步骤分组，含 papers.csv / papers.json。本页只保留实验相关内容。</p>
+  <p>文献库已迁到独立仓库维护：<a href="https://github.com/BingqiaoL/Reading-list/tree/data-rsi" target="_blank">BingqiaoL/Reading-list（data-rsi 分支）</a>，按研究步骤分组，含 papers.csv / papers.json。本页只保留实验相关内容。</p>
 </section>
 
 <section class="tab" data-tab="我们的现状">
@@ -1094,7 +1094,7 @@ tbl('multi',['','单轮','多轮'],DATA.multi);
 tbl('next',['#','做什么','资源','回答什么问题'],DATA.next);
 document.getElementById('decisions').innerHTML=DATA.decisions.map(d=>`<li>${esc(d)}</li>`).join('');
 document.getElementById('log').innerHTML=DATA.log.map(d=>`<li>${esc(d)}</li>`).join('');
-// 文献库已迁至 https://github.com/BingqiaoL/Reading-list/tree/jev
+// 文献库已迁至 https://github.com/BingqiaoL/Reading-list/tree/data-rsi
 </script>
 </body>
 </html>
