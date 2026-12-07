@@ -5,4 +5,6 @@
 - `index.html`：看板
 - `report.pdf` / `report.md`：完整调研报告《让模型自己补数据》
 
+文献库在 [BingqiaoL/Reading-list（jev 分支）](https://github.com/BingqiaoL/Reading-list/tree/jev)，这里只放实验相关内容。
+
 每周更新。

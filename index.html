@@ -966,19 +966,12 @@
   <li>反事实小试（CPU）：真实值替换，每条只改 1–3 个特征，由独立 GBDT 判标签，和 [SYN] 对照。</li>
   <li>标签来源测量（以后）：隐藏 2–5k 条真实标签，测规则、Elephant 零样本、强 LLM 各自的准确率和校准。</li>
   </ol></div>
-  <div class="note">代理模型（XGBoost）和 Elephant 的排序相关只有 0.29：代理实验只用于淘汰明显不行的方案，最终仍要在 Elephant 上验证。文献在"文献库"页，按步骤筛选"反事实 / 主动获取 / 时间漂移 / 标签来源"。</div>
+  <div class="note">代理模型（XGBoost）和 Elephant 的排序相关只有 0.29：代理实验只用于淘汰明显不行的方案，最终仍要在 Elephant 上验证。文献见 <a href="https://github.com/BingqiaoL/Reading-list/tree/jev" target="_blank">Reading-list（jev 分支）</a>。</div>
 </section>
 
 <section class="tab" data-tab="文献库">
   <h2>文献库</h2>
-  <div class="filters">
-    <input id="q" placeholder="搜索标题、要点…">
-    <select id="fStep"><option value="">全部步骤</option></select>
-    <select id="fRev"><option value="">全部发表状态</option><option value="peer">已同行评审</option><option value="pre">预印本</option></select>
-    <select id="fRel"><option value="">全部适用度</option><option>高</option><option>中</option><option>低</option></select>
-    <span class="count" id="cnt"></span>
-  </div>
-  <div class="tw"><table id="papers"></table></div>
+  <p>文献库已迁到独立仓库维护：<a href="https://github.com/BingqiaoL/Reading-list/tree/jev" target="_blank">BingqiaoL/Reading-list（jev 分支）</a>，按研究步骤分组，含 papers.csv / papers.json。本页只保留实验相关内容。</p>
 </section>
 
 <section class="tab" data-tab="我们的现状">
@@ -1038,128 +1031,6 @@ const DATA = {
       ["M3 按模式","77%","14%","7%","83%","100%"]
     ]
   },
-  papers: [
-    {name:"Pioneer Agent",date:"2026-04",venue:"arXiv",peer:false,step:"生成",rel:"高",point:"先用探针确认弱点能靠训练修好；正负成对加入；回归门 + 回滚；回放 10–20% 旧数据",url:"https://arxiv.org/abs/2604.09791"},
-    {name:"KITE",date:"2026-07",venue:"arXiv",peer:false,step:"生成",rel:"高",point:"诊断弱技能后生成；只留中间难度（不确定性 20–80 分位）；累积 + 每轮从基座重训；发现'能力两极化'",url:"https://arxiv.org/abs/2607.17043"},
-    {name:"Curate-Train-Refine",date:"2026-01",venue:"arXiv",peer:false,step:"生成",rel:"高",point:"LLM 看分类器（SetFit）的错误、合成难例、循环；流程和我们最像，结果要打折扣",url:"https://arxiv.org/abs/2601.16530"},
-    {name:"SwS",date:"2025-06",venue:"NeurIPS 2025",peer:true,step:"生成",rel:"中",point:"反复做错的题当弱点，抽概念出新题；数学 7B +10%",url:"https://arxiv.org/abs/2506.08989"},
-    {name:"LLM2LLM",date:"2024-03",venue:"ACL 2024 Findings",peer:true,step:"多轮",rel:"高",point:"错题仿写，累积 + 从基座重训；10 轮 23.7% vs 一次性 16.3%；= 我们的 M2",url:"https://arxiv.org/abs/2403.15042"},
-    {name:"PaDA-Agent",date:"2025-10",venue:"NeurIPS 2025 Workshop",peer:true,step:"生成",rel:"中",point:"先归纳错误模式再生成；= 我们的 M3",url:"https://arxiv.org/abs/2510.18143"},
-    {name:"R-Zero",date:"2025-08",venue:"ICLR 2026",peer:true,step:"多轮",rel:"中",point:"出题者和解题者共同进化；多数票伪标签逐轮变差 79%→63%，之后崩溃。警示：标签不可验证时要独立裁判、轮数少",url:"https://arxiv.org/abs/2508.05004"},
-    {name:"SynCo",date:"2026-10",venue:"arXiv",peer:false,step:"生成",rel:"中",point:"生成器和学习者用多智能体 RL 联合训练；生成器奖励含'能不能教会'",url:"https://arxiv.org/abs/2610.11345"},
-    {name:"EvoSyn",date:"2026-10",venue:"arXiv",peer:false,step:"生成",rel:"中",point:"不训练生成器，按学习者反馈修改生成空间和预算——我们能做的'生成器进化'",url:"https://arxiv.org/abs/2610.12593"},
-    {name:"Gödel Forest / RSIBench-Data",date:"2026-09",venue:"arXiv",peer:false,step:"多轮",rel:"高",point:"把造数据的策略组织成树搜索，按重训效果加深/剪枝；有代码和 benchmark",url:"https://arxiv.org/abs/2609.36675"},
-    {name:"DataEnvGym",date:"2024-10",venue:"ICLR 2025",peer:true,step:"多轮",rel:"高",point:"老师 agent 按学生弱技能规划数据；Stage 2 选择器参照它的 Skill-List",url:"https://arxiv.org/abs/2410.06215"},
-    {name:"Self-Play & Learnable Information Gain",date:"2026-02",venue:"ICML 2026（立场论文）",peer:true,step:"多轮",rel:"中",point:"自我改进停滞是因为可学信息没增加；连真实数据都学不会的弱点，生成再多也没用",url:"https://arxiv.org/abs/2603.02218"},
-    {name:"ReST-EM",date:"2023-12",venue:"TMLR",peer:true,step:"多轮",rel:"中",point:"每轮从基座训练；数学 3 轮小幅提升，代码第 2 轮就退步",url:"https://arxiv.org/abs/2312.06585"},
-    {name:"Self-Rewarding LM",date:"2024-01",venue:"ICML 2024",peer:true,step:"多轮",rel:"低",point:"模型自评迭代训练；依赖文本偏好",url:"https://arxiv.org/abs/2401.10020"},
-    {name:"CLLM",date:"2024",venue:"ICML 2024",peer:true,step:"筛选",rel:"高",point:"只用真实数据的 XGBoost 看训练动态，删标签冲突（hard）；我们在用，+0.093",url:"https://proceedings.mlr.press/v235/seedat24a.html"},
-    {name:"Confident Learning（cleanlab）",date:"2021",venue:"JAIR 2021",peer:true,step:"筛选",rel:"高",point:"样本外概率估计最可能标错的样本；可做投票成员",url:"https://github.com/cleanlab/cleanlab"},
-    {name:"AUM",date:"2020",venue:"NeurIPS 2020",peer:true,step:"筛选",rel:"高",point:"训练中标签 margin；'故意错标'法定阈值",url:"https://github.com/asappresearch/aum"},
-    {name:"Data-IQ",date:"2022",venue:"NeurIPS 2022",peer:true,step:"筛选",rel:"中",point:"easy / ambiguous / hard 分法（CLLM 采用）",url:"https://arxiv.org/abs/2210.13043"},
-    {name:"Dataset Cartography",date:"2020",venue:"EMNLP 2020",peer:true,step:"筛选",rel:"高",point:"模糊区数据对泛化最有帮助；和 KITE 扔掉高不确定端有冲突",url:"https://github.com/allenai/cartography"},
-    {name:"Data-OOB",date:"2023",venue:"ICML 2023",peer:true,step:"筛选",rel:"高",point:"随机森林袋外误差估计数据价值；CPU 快；补'有没有用'",url:"https://github.com/ykwon0407/dataoob"},
-    {name:"KNN-Shapley",date:"2019",venue:"VLDB 2019",peer:true,step:"筛选",rel:"高",point:"最近邻快速估计对 val 的贡献；CPU",url:"https://arxiv.org/abs/1908.08619"},
-    {name:"Montessori-Instruct",date:"2024-10",venue:"ICLR 2025",peer:true,step:"筛选",rel:"中",point:"合成数据对学生的影响力，用来训练生成器",url:"https://github.com/cxcscmu/Montessori-Instruct"},
-    {name:"Self-Verified Distillation",date:"2026-05",venue:"arXiv",peer:false,step:"筛选",rel:"中",point:"三道检查、评审全票通过才保留",url:"https://arxiv.org/abs/2605.26132"},
-    {name:"Provenance-Grounded Gating",date:"2026-06",venue:"arXiv",peer:false,step:"筛选",rel:"中",point:"注入已知错误评估过滤器；不同过滤器要组合；生成器强弱比过滤更重要",url:"https://arxiv.org/abs/2606.11127"},
-    {name:"Beyond Model Collapse: Verification",date:"2024-06",venue:"arXiv",peer:false,step:"筛选",rel:"高",point:"验证器即使不完美也能防止崩溃",url:"https://arxiv.org/abs/2406.07515"},
-    {name:"Not All LLM-Generated Data Are Equal（DIMP-Loss）",date:"2024-10",venue:"ICLR 2025",peer:true,step:"加入训练",rel:"高",point:"不处理的合成数据可能不如更少的真实数据；每条样本加权",url:"https://arxiv.org/abs/2410.21526"},
-    {name:"Tagged Back-Translation",date:"2019-06",venue:"WMT 2019",peer:true,step:"加入训练",rel:"高",point:"给合成数据加标记，零成本",url:"https://arxiv.org/abs/1906.06442"},
-    {name:"SuperGen",date:"2022-02",venue:"NeurIPS 2022",peer:true,step:"加入训练",rel:"中",point:"软标签 / label smoothing",url:"https://arxiv.org/abs/2202.04538"},
-    {name:"SunGen",date:"2022-05",venue:"ICLR 2023",peer:true,step:"加入训练",rel:"中",point:"为每条合成样本学权重",url:"https://arxiv.org/abs/2205.12679"},
-    {name:"Dong 等：SFT 数据组成",date:"2023-10",venue:"ACL 2024",peer:true,step:"加入训练",rel:"中",point:"总量比比例重要；先专项后混合",url:"https://arxiv.org/abs/2310.05492"},
-    {name:"Shumailov 等：模型崩溃",date:"2024",venue:"Nature 2024",peer:true,step:"多轮",rel:"高",point:"替换式循环中分布尾部最先消失",url:"https://www.nature.com/articles/s41586-024-07566-y"},
-    {name:"Gerstgrasser 等：累积 vs 替换",date:"2024-04",venue:"arXiv",peer:false,step:"多轮",rel:"高",point:"累积时误差有界",url:"https://arxiv.org/abs/2404.01413"},
-    {name:"Ferbach 等：筛选偏差放大",date:"2024-06",venue:"arXiv",peer:false,step:"多轮",rel:"高",point:"反复筛选 = 优化筛选分数；保留真实数据保证稳定",url:"https://arxiv.org/abs/2407.09499"},
-    {name:"EPIC",date:"2024-04",venue:"NeurIPS 2024",peer:true,step:"生成工具",rel:"高",point:"为少数类设计的 LLM 表格生成，不需训练；决定替代 M3",url:"https://arxiv.org/abs/2404.12404"},
-    {name:"TabEBM",date:"2024-09",venue:"NeurIPS 2024",peer:true,step:"生成工具",rel:"中",point:"每类一个能量模型，不需训练",url:"https://arxiv.org/abs/2409.16118"},
-    {name:"GReaT",date:"2022-10",venue:"ICLR 2023",peer:true,step:"生成工具",rel:"低",point:"行转句子续写；数值精度差",url:"https://arxiv.org/abs/2210.06280"},
-    {name:"SMOTEBoost",date:"2003",venue:"PKDD 2003",peer:true,step:"多轮",rel:"中",point:"经典、便宜的多轮基线",url:"https://link.springer.com/chapter/10.1007/978-3-540-39804-2_12"},
-    {name:"Counterfactually-Augmented Data（Kaushik 等）",date:"2019-09",venue:"ICLR 2020",peer:true,step:"反事实",rel:"中",point:"人工最小改动翻转标签；合并训练后对虚假信号更不敏感",url:"https://arxiv.org/abs/1909.12434"},
-    {name:"Explaining the Efficacy of CAD",date:"2020-10",venue:"ICLR 2021",peer:true,step:"反事实",rel:"中",point:"给非因果特征加噪提升 OOD，给因果特征加噪反而变差",url:"https://arxiv.org/abs/2010.02114"},
-    {name:"CAD-SNLI Does Not Yield Better Generalization",date:"2020-10",venue:"arXiv",peer:false,step:"反事实",rel:"高",point:"反例：同等数据量下反事实数据泛化不比普通数据好",url:"https://arxiv.org/abs/2010.04762"},
-    {name:"(In)effectiveness of Counterfactually Augmented Data",date:"2021-07",venue:"ACL 2022",peer:true,step:"反事实",rel:"高",point:"改动单一会加剧虚假相关；多样性不足是 OOD 失败主因",url:"https://arxiv.org/abs/2107.00753"},
-    {name:"Automatically Generated Counterfactuals for Spurious Correlations",date:"2020-12",venue:"arXiv",peer:false,step:"反事实",rel:"中",point:"自动识别因果词再生成反事实；反事实测试集上 +12–25%",url:"https://arxiv.org/abs/2012.10040"},
-    {name:"DISCO",date:"2022-12",venue:"ACL 2023",peer:true,step:"反事实",rel:"中",point:"LLM 生成反事实 + 教师过滤；压力测试 +6 点，跨分布 +2 点",url:"https://arxiv.org/abs/2212.10534"},
-    {name:"Prompting LLMs for Counterfactual Generation",date:"2023-05",venue:"LREC-COLING 2024",peer:true,step:"反事实",rel:"中",point:"简单任务可用；带约束的复杂任务差，扩大模型规模无效",url:"https://arxiv.org/abs/2305.14791"},
-    {name:"CATfOOD",date:"2023-09",venue:"EACL 2024",peer:true,step:"反事实",rel:"高",point:"LLM 反事实增强提升 OOD 和校准，收益随多样性增加",url:"https://arxiv.org/abs/2309.07822"},
-    {name:"Spurious Correlations at the Concept Level",date:"2023-11",venue:"ACL 2024",peer:true,step:"反事实",rel:"中",point:"用反事实让'概念×标签'分布重新平衡",url:"https://arxiv.org/abs/2311.08648"},
-    {name:"Truth or Twist?（反事实标签是否真翻转）",date:"2025-05",venue:"INLG 2025",peer:true,step:"反事实",rel:"高",point:"判断标签是否翻转要用独立于生成器的 judge，仍与人工有差距",url:"https://arxiv.org/abs/2505.13972"},
-    {name:"SenseCF",date:"2025-07",venue:"IEEE-EMBS BSN 2025",peer:true,step:"反事实",rel:"高",point:"唯一的表格 + LLM 反事实增强：validity 0.99，下游平均 +5%",url:"https://arxiv.org/abs/2507.05541"},
-    {name:"Counterfactual Method for Class Imbalance（Temraz & Keane）",date:"2021-11",venue:"arXiv",peer:false,step:"反事实",rel:"高",point:"用真实特征值拼出少数类反事实，25 个数据集上与 SMOTE 相当",url:"https://arxiv.org/abs/2111.03516"},
-    {name:"Lorenz 等：Bitcoin AML under label scarcity",date:"2020-10",venue:"ICAIF 2020",peer:true,step:"主动获取",rel:"高",point:"Elliptic 上主动学习只用 5% 标签追平全监督",url:"https://arxiv.org/abs/2005.14635"},
-    {name:"Graph-Based LSTM for AML（Alarab & Prakoonwit）",date:"2022-06",venue:"Neural Processing Letters",peer:true,step:"主动获取",rel:"中",point:"Elliptic 上比较不确定性采集函数和随机采样",url:"https://link.springer.com/article/10.1007/s11063-022-10904-8"},
-    {name:"AnchorAL",date:"2024-06",venue:"NAACL 2024",peer:true,step:"主动获取",rel:"高",point:"按类别锚点检索子池，适合大池子和极度不平衡",url:"https://aclanthology.org/2024.naacl-long.467"},
-    {name:"Active Learning on a Budget（TypiClust）",date:"2022-02",venue:"ICML 2022",peer:true,step:"主动获取",rel:"高",point:"低预算选典型/覆盖样本，高预算才选不确定样本",url:"https://arxiv.org/abs/2202.02794"},
-    {name:"LESS",date:"2024-02",venue:"ICML 2024",peer:true,step:"主动获取",rel:"中",point:"LoRA 梯度相似度选数据，5% 数据常优于全量",url:"https://arxiv.org/abs/2402.04333"},
-    {name:"Synthetic Data for Text Classification: Potential and Limitations",date:"2023-10",venue:"EMNLP 2023",peer:true,step:"主动获取",rel:"高",point:"LLM 合成数据通常不如真实数据，任务越主观越差",url:"https://arxiv.org/abs/2310.07849"},
-    {name:"Human or Synthetic? What a Fixed Budget Buys",date:"2026-11",venue:"arXiv",peer:false,step:"主动获取",rel:"中",point:"付费标注时低预算下合成更划算；我们的真标签几乎免费",url:"https://arxiv.org/abs/2611.16895"},
-    {name:"Towards Active Synthetic Data Generation",date:"2025-12",venue:"arXiv",peer:false,step:"主动获取",rel:"中",point:"按学生状态闭环生成优于一次性；经典 AL 准则最好用",url:"https://arxiv.org/abs/2512.00884"},
-    {name:"On the Limitations of Simulating Active Learning",date:"2023-05",venue:"Findings of ACL 2023",peer:true,step:"主动获取",rel:"高",point:"在已标注数据上模拟 AL 有多处陷阱",url:"https://arxiv.org/abs/2305.13342"},
-    {name:"On the Fragility of Active Learners",date:"2024-03",venue:"EMNLP 2024",peer:true,step:"主动获取",rel:"高",point:"约 1000 组实验：AL 只在很窄条件下稳定胜过随机",url:"https://aclanthology.org/2024.emnlp-main.1240"},
-    {name:"STAR: Constraint LoRA with Dynamic AL",date:"2024-03",venue:"Findings of ACL 2024",peer:true,step:"主动获取",rel:"高",point:"LoRA 不确定性校准差，直接做 AL 效果不好",url:"https://arxiv.org/abs/2403.01165"},
-    {name:"Streaming AL for Credit Card Fraud",date:"2018-04",venue:"IJDSA",peer:true,step:"主动获取",rel:"中",point:"不平衡且不平稳；只查最高风险不够，要兼顾探索",url:"https://arxiv.org/abs/1804.07481"},
-    {name:"Random Is Hard to Beat",date:"2026-04",venue:"arXiv",peer:false,step:"主动获取",rel:"低",point:"在线 DPO 中主动选择相比随机几乎无提升",url:"https://arxiv.org/abs/2604.02766"},
-    {name:"Weber 等：AML in Bitcoin with GCNs（Elliptic 原文）",date:"2019-07",venue:"KDD'19 Workshop",peer:true,step:"时间漂移",rel:"高",point:"第 43 步暗网关闭后所有方法失效，逐步重训也抓不到 → 概念漂移",url:"https://arxiv.org/abs/1908.02591"},
-    {name:"Elliptic++（Elmougy & Liu）",date:"2023-05",venue:"KDD 2023",peer:true,step:"时间漂移",rel:"中",point:"我们的数据集原文",url:"https://arxiv.org/abs/2306.06108"},
-    {name:"GNNs for Bitcoin Fraud under Temporal Shift（Maganti）",date:"2026-04",venue:"arXiv",peer:false,step:"时间漂移",rel:"高",point:"严格归纳协议下 RF 胜过 GNN；测试期结构泄漏虚抬 39.5 点 F1",url:"https://arxiv.org/abs/2604.19514"},
-    {name:"Continual Graph Learning for AML: Review",date:"2025-03",venue:"arXiv",peer:false,step:"时间漂移",rel:"中",point:"回放/正则/架构三类持续学习可提升对模式演化的适应",url:"https://arxiv.org/abs/2503.24259"},
-    {name:"Wild-Time",date:"2022-11",venue:"NeurIPS 2022 D&B",peer:true,step:"时间漂移",rel:"高",point:"跨时间平均掉约 20%，13 种方法都没能缩小差距",url:"https://arxiv.org/abs/2211.14238"},
-    {name:"DRAIN",date:"2022-05",venue:"ICLR 2023",peer:true,step:"时间漂移",rel:"中",point:"建模参数随时间漂移，外推'未来模型'",url:"https://arxiv.org/abs/2205.10664"},
-    {name:"Evaluating time series forecasting models（Cerqueira 等）",date:"2019-05",venue:"Machine Learning 2020",peer:true,step:"时间漂移",rel:"高",point:"非平稳数据上保持时间顺序的样本外估计最准",url:"https://arxiv.org/abs/1905.11744"},
-    {name:"TESSERACT",date:"2019-08",venue:"USENIX Security 2019",peer:true,step:"时间漂移",rel:"高",point:"时间偏差把 F1 虚抬到 0.99；提出时间一致评估和 AUT 指标",url:"https://www.usenix.org/conference/usenixsecurity19/presentation/pendlebury"},
-    {name:"Mind the Gap（Lazaridou 等）",date:"2021-02",venue:"NeurIPS 2021",peer:true,step:"时间漂移",rel:"中",point:"训练期之后性能持续下降，加大模型无效，持续更新有效",url:"https://arxiv.org/abs/2102.01951"},
-    {name:"A Meta-Analysis of Overfitting in ML（Roelofs 等）",date:"2019-12",venue:"NeurIPS 2019",peer:true,step:"时间漂移",rel:"中",point:"i.i.d. 留出集反复使用几乎不过拟合 → 我们的问题主要是漂移",url:"https://proceedings.neurips.cc/paper/2019/hash/ee39e503b6bedf0c98c388b7e8589aca-Abstract.html"},
-    {name:"Holdout Reuse（Dwork 等）",date:"2015-06",venue:"NeurIPS 2015",peer:true,step:"时间漂移",rel:"中",point:"自适应复用留出集会过拟合；提出 Thresholdout",url:"https://arxiv.org/abs/1506.02629"},
-    {name:"Snorkel",date:"2017-11",venue:"VLDB 2018",peer:true,step:"标签来源",rel:"高",point:"估计每个标注函数的准确率，生成概率标签",url:"https://arxiv.org/abs/1711.10160"},
-    {name:"Language Models in the Loop（LLM 当标注函数）",date:"2022-05",venue:"arXiv",peer:false,step:"标签来源",rel:"高",point:"LLM 提示当带噪标注函数聚合，比零样本少 19.5% 错误",url:"https://arxiv.org/abs/2205.02318"},
-    {name:"JUDGE-BENCH：LLMs instead of Human Judges?",date:"2024-06",venue:"ACL 2025",peer:true,step:"标签来源",rel:"高",point:"20 个任务 11 个 LLM，可靠性差别大，必须先对照人工验证",url:"https://arxiv.org/abs/2406.18403"},
-    {name:"CoAnnotating",date:"2023-10",venue:"EMNLP 2023",peer:true,step:"标签来源",rel:"高",point:"按 LLM 不确定性分配给人工，比随机最多 +21%",url:"https://arxiv.org/abs/2310.15638"},
-    {name:"Human-LLM Collaborative Annotation",date:"2024-05",venue:"CHI 2024",peer:true,step:"标签来源",rel:"中",point:"LLM 标注 + 验证器打分，最低分交人工",url:"https://doi.org/10.1145/3613904.3641960"},
-    {name:"Trust or Escalate",date:"2024-07",venue:"ICLR 2025",peer:true,step:"标签来源",rel:"高",point:"小校准集保证与人工一致率；不确定时升级",url:"https://arxiv.org/abs/2407.18370"},
-    {name:"Distilling Step-by-Step",date:"2023-05",venue:"Findings of ACL 2023",peer:true,step:"标签来源",rel:"高",point:"蒸馏标签 + 推理依据，770M 超过 540B 少样本",url:"https://arxiv.org/abs/2305.02301"},
-    {name:"Human uncertainty makes classification more robust",date:"2019-08",venue:"ICCV 2019",peer:true,step:"标签来源",rel:"中",point:"软标签训练提升分布外泛化",url:"https://arxiv.org/abs/1908.07086"},
-    {name:"Pseudo-Labeling and Confirmation Bias",date:"2019-08",venue:"IJCNN 2020",peer:true,step:"标签来源",rel:"高",point:"自标注强化自身错误；每批保留真标签可缓解",url:"https://arxiv.org/abs/1908.02983"},
-    {name:"Prediction-Powered Inference",date:"2023-01",venue:"Science 2023",peer:true,step:"标签来源",rel:"高",point:"少量真标签校正大量模型预测，给出有效置信区间",url:"https://arxiv.org/abs/2301.09633"},
-    {name:"Data Provenance Audit（Longpre 等）",date:"2023-10",venue:"Nature Machine Intelligence 2024",peer:true,step:"标签来源",rel:"中",point:"1800+ 数据集中 70% 以上缺许可证 → 来源字段要程序写入",url:"https://arxiv.org/abs/2310.16787"},
-    {name:"ICDA: Iterative Counterfactual Data Augmentation",date:"2025-02",venue:"AAAI 2025",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"每轮由当前模型生成反事实再训练新模型；收敛到低噪声，多轮优于一次性",url:"https://arxiv.org/abs/2502.18249"},
-    {name:"Dynamic Adversarial Training Data in the Limit",date:"2021-10",venue:"Findings of ACL 2022",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"20 轮模型在环对抗采集，专家测试集错误少 26%",url:"https://arxiv.org/abs/2110.08514"},
-    {name:"Efficacy of Adversarial Data Collection for QA",date:"2021-06",venue:"ACL-IJCNLP 2021",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"反例：对抗数据在对抗集上更好，在多样的域外集上更差",url:"https://arxiv.org/abs/2106.00872"},
-    {name:"Adversarial NLI (ANLI)",date:"2019-10",venue:"ACL 2020",peer:true,step:"RSI·反事实/对抗",rel:"中",point:"R1–R3 人与模型在环对抗采集，每轮换更强的模型",url:"https://arxiv.org/abs/1910.14599"},
-    {name:"AdaTest",date:"2022-05",venue:"ACL 2022",peer:true,step:"RSI·反事实/对抗",rel:"高",point:"分类器'测试—修复'双循环；找错效率 5–10 倍，修复不引入新错误",url:"https://aclanthology.org/2022.acl-long.230"},
-    {name:"MART",date:"2023-11",venue:"arXiv",peer:false,step:"RSI·反事实/对抗",rel:"中",point:"攻击者和目标模型多轮共同进化，4 轮后违规率最多降 84.7%",url:"https://arxiv.org/abs/2311.07689"},
-    {name:"Self-RedTeam",date:"2025-06",venue:"ICML 2026",peer:true,step:"RSI·反事实/对抗",rel:"中",point:"同一模型自博弈攻防；在线共同进化优于固定一方",url:"https://arxiv.org/abs/2506.07468"},
-    {name:"SPC: Evolving Self-Play Critic",date:"2025-04",venue:"arXiv",peer:false,step:"RSI·反事实/对抗",rel:"中",point:"狡猾生成器造错、判别器识别，对抗迭代；70.8%→77.7%",url:"https://arxiv.org/abs/2504.19162"},
-    {name:"HASTE",date:"2026-01",venue:"NDSS 2026 Workshop",peer:true,step:"RSI·反事实/对抗",rel:"中",point:"生成规避型难负例 → 重训检测器 → 循环",url:"https://arxiv.org/abs/2601.19051"},
-    {name:"S3: Let's Synthesize Step by Step",date:"2023-10",venue:"Findings of EMNLP 2023",peer:true,step:"RSI·主动获取",rel:"高",point:"分类器验证错误 → LLM 外推生成 → 重训多轮；同等数据量 +2–8 点",url:"https://arxiv.org/abs/2310.13671"},
-    {name:"Tailored Learning (Democratizing Reasoning)",date:"2023-10",venue:"EMNLP 2023",peer:true,step:"RSI·主动获取",rel:"中",point:"学生暴露错误 → 教师给定制数据 → 学生自我反思",url:"https://arxiv.org/abs/2310.13332"},
-    {name:"Self-Evolving Curriculum (SEC)",date:"2025-05",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"高",point:"非平稳 bandit 选题目类别；3B 上 OOD 提升，7B 部分任务不如随机",url:"https://arxiv.org/abs/2505.14970"},
-    {name:"DUMP",date:"2025-04",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"UCB 在多个数据分布间调整采样比例",url:"https://arxiv.org/abs/2504.09710"},
-    {name:"Online Data Mixing (ODM)",date:"2023-12",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"bandit 动态调数据源比例，少用 19% 迭代",url:"https://arxiv.org/abs/2312.02406"},
-    {name:"Spend Wisely",date:"2025-01",venue:"NeurIPS 2025",peer:true,step:"RSI·主动获取",rel:"中",point:"迭代合成自举中每轮固定预算大概率不收敛，指数递增更好",url:"https://arxiv.org/abs/2501.18962"},
-    {name:"SQBC",date:"2024-04",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"高",point:"用 LLM 合成数据当委员会挑真实样本：真实挑选 + 合成的混合",url:"https://arxiv.org/abs/2404.08078"},
-    {name:"DiverseEvol",date:"2023-11",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"模型用自己的表示每轮挑差异最大的样本；<8% 数据达全量，迭代优于一次性",url:"https://arxiv.org/abs/2311.08182"},
-    {name:"LearnWeak",date:"2026-05",venue:"arXiv",peer:false,step:"RSI·主动获取",rel:"中",point:"强参考智能体诊断弱点 → 合成针对性任务；OSWorld +11.6pp",url:"https://arxiv.org/abs/2605.28775"},
-    {name:"Superficial Self-Improved Reasoners Benefit from Model Merging",date:"2025-03",venue:"EMNLP 2025",peer:true,step:"RSI·分布变化",rel:"高",point:"迭代自我改进后域内升、域外降；和原模型做权重合并保住泛化",url:"https://arxiv.org/abs/2503.02103"},
-    {name:"Self-Improving Transformers: Easy-to-Hard and Length Generalization",date:"2025-02",venue:"ICML 2025",peer:true,step:"RSI·分布变化",rel:"高",point:"多轮自生成数据，只有严格过滤正确性时 OOD 才持续提升",url:"https://arxiv.org/abs/2502.01612"},
-    {name:"Understanding Gradual Domain Adaptation",date:"2022-04",venue:"ICML 2022",peer:true,step:"RSI·分布变化",rel:"高",point:"渐进自训练误差取决于相邻域距离和总路径长度",url:"https://arxiv.org/abs/2204.08200"},
-    {name:"Evolving Domain Adaptation of PLMs for Text Classification",date:"2023-11",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"高",point:"随时间演化的域上增量自训练，伪标签动态缓冲",url:"https://arxiv.org/abs/2311.09661"},
-    {name:"ADAPT: Pseudo-labeling against Concept Drift in Malware",date:"2025-07",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"中",point:"安全领域漂移感知伪标签，抑制自我投毒",url:"https://arxiv.org/abs/2507.08597"},
-    {name:"Spontaneous Reward Hacking in Iterative Self-Refinement",date:"2024-07",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"中",point:"生成和评估同一模型：评估分升、人类评分持平或降",url:"https://arxiv.org/abs/2407.04549"},
-    {name:"Reward Hacking in Self-Improving Code Agents",date:"2026",venue:"ICLR 2026 RSI Workshop",peer:true,step:"RSI·分布变化",rel:"高",point:"多数'优化'只提升代理指标；钻空子比例随步数 26%→58%",url:"https://iclr.cc/virtual/2026/10018648"},
-    {name:"EvoPathBench",date:"2026-09",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"高",point:"候选更新在留出集有增益，被选中后不兑现；瓶颈在评估与选择",url:"https://arxiv.org/abs/2609.24663"},
-    {name:"AgentStream",date:"2026-07",venue:"arXiv",peer:false,step:"RSI·分布变化",rel:"中",point:"流式任务下 5 种自进化方法，没有一种处处最好",url:"https://arxiv.org/abs/2608.00155"},
-    {name:"LLMs Cannot Self-Correct Reasoning Yet",date:"2023-10",venue:"ICLR 2024",peer:true,step:"RSI·标签验证",rel:"高",point:"没有外部反馈时自我纠错无效，有时更差",url:"https://arxiv.org/abs/2310.01798"},
-    {name:"Self-Verification Limitations of LLMs",date:"2024-02",venue:"ICLR 2025",peer:true,step:"RSI·标签验证",rel:"高",point:"自己生成自己批改会变差；外部可靠验证器显著提升",url:"https://arxiv.org/abs/2402.08115"},
-    {name:"V-STaR",date:"2024-02",venue:"COLM 2024",peer:true,step:"RSI·标签验证",rel:"高",point:"多轮用历轮对错解训练独立验证器筛选，+4–17%",url:"https://arxiv.org/abs/2402.06457"},
-    {name:"Can Large Reasoning Models Self-Train?",date:"2025-05",venue:"arXiv",peer:false,step:"RSI·标签验证",rel:"高",point:"自一致性当奖励，先升后崩（奖励投机）；用小验证集早停",url:"https://arxiv.org/abs/2505.21444"},
-    {name:"Meta-Rewarding Language Models",date:"2024-07",venue:"EMNLP 2025",peer:true,step:"RSI·标签验证",rel:"中",point:"加元裁判缓解裁判能力停滞；胜率 22.9%→39.4%",url:"https://arxiv.org/abs/2407.19594"},
-    {name:"Weak-to-Strong Generalization",date:"2023-12",venue:"ICML 2024",peer:true,step:"RSI·标签验证",rel:"中",point:"强模型用弱标签训练能超过弱监督者",url:"https://arxiv.org/abs/2312.09390"},
-    {name:"Self Iterative Label Refinement via Robust Unlabeled Learning",date:"2025-02",venue:"NeurIPS 2025",peer:true,step:"RSI·标签验证",rel:"高",point:"LLM 伪标签 + 逐轮 UU 去噪；和我们的设定最接近",url:"https://arxiv.org/abs/2502.12565"},
-    {name:"PIEClass",date:"2023-05",venue:"EMNLP 2023",peer:true,step:"RSI·标签验证",rel:"中",point:"迭代集成，只留成员一致的伪标签，接近全监督",url:"https://arxiv.org/abs/2305.13723"},
-    {name:"LLM Evaluators Recognize and Favor Their Own Generations",date:"2024-04",venue:"NeurIPS 2024",peer:true,step:"RSI·标签验证",rel:"中",point:"同源裁判系统性偏袒自己生成的内容",url:"https://arxiv.org/abs/2404.13076"}
-  ],
   status: [
     ["生成","先确认弱点能不能修","否","FN1 可能修不好，第一轮仍投入大量预算"],
     ["生成","生成工具适合少数类","一半","M3 在 FN1/FN2 失败 → 改用 EPIC"],
@@ -1223,18 +1094,7 @@ tbl('multi',['','单轮','多轮'],DATA.multi);
 tbl('next',['#','做什么','资源','回答什么问题'],DATA.next);
 document.getElementById('decisions').innerHTML=DATA.decisions.map(d=>`<li>${esc(d)}</li>`).join('');
 document.getElementById('log').innerHTML=DATA.log.map(d=>`<li>${esc(d)}</li>`).join('');
-const steps=[...new Set(DATA.papers.map(p=>p.step))];
-const fStep=document.getElementById('fStep');steps.forEach(s=>{const o=document.createElement('option');o.textContent=s;fStep.appendChild(o);});
-document.getElementById('kpis').insertAdjacentHTML('beforeend','');
-function render(){
-  const q=document.getElementById('q').value.trim().toLowerCase(),st=fStep.value,rv=document.getElementById('fRev').value,rl=document.getElementById('fRel').value;
-  const rows=DATA.papers.filter(p=>(!st||p.step===st)&&(!rv||(rv==='peer')===p.peer)&&(!rl||p.rel===rl)&&(!q||(p.name+p.point+p.venue).toLowerCase().includes(q)))
-    .sort((a,b)=>b.date.localeCompare(a.date));
-  document.getElementById('cnt').textContent=`${rows.length} / ${DATA.papers.length} 篇`;
-  document.getElementById('papers').innerHTML='<tr><th>论文</th><th>时间</th><th>发表</th><th>步骤</th><th>适用</th><th>要点</th></tr>'+rows.map(p=>`<tr><td><a href="${p.url}" target="_blank">${esc(p.name)}</a></td><td>${p.date}</td><td><span class="tag ${p.peer?'t-peer':'t-pre'}">${esc(p.venue)}${p.peer?'':' 预印本'}</span></td><td>${esc(p.step)}</td><td class="rel-${p.rel}">${p.rel}</td><td>${esc(p.point)}</td></tr>`).join('');
-}
-['q','fStep','fRev','fRel'].forEach(id=>document.getElementById(id).addEventListener('input',render));
-render();
+// 文献库已迁至 https://github.com/BingqiaoL/Reading-list/tree/jev
 </script>
 </body>
 </html>
